@@ -8,6 +8,9 @@ import AuthLayout from './components/layout/AuthLayout';
 
 import Login from './pages/auth/Login';
 
+// Landing page - loaded directly for faster initial render
+import LandingPage from './pages/LandingPage';
+
 import FinancialIntelligenceDashboard from './pages/dashboard/FinancialIntelligenceDashboard';
 import PlatformDashboard from './pages/platform/PlatformDashboard';
 import TallyConnect from './pages/tally/TallyConnect';
@@ -167,13 +170,15 @@ function App() {
   return (
     <ErrorBoundary>
       <Routes>
+        {/* Landing Page - Public */}
+        <Route path="/" element={<LandingPage />} />
+        
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         </Route>
 
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="/dashboard" element={<SuperAwareDashboard />} />
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           <Route element={<TenantOnly />}>
           <Route path="/tally" element={<TallyConnect />} />
