@@ -1,123 +1,140 @@
 import { Outlet } from 'react-router-dom';
-import { Building2 } from 'lucide-react';
-import { useTheme } from '../../hooks/useTheme.jsx';
+import {
+  Building2,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  Landmark,
+  Receipt,
+  FileSpreadsheet,
+  ScanText,
+  ArrowUpRight,
+} from 'lucide-react';
 import clsx from 'clsx';
+import AmbientBackground from './AmbientBackground';
+
+const HIGHLIGHTS = [
+  {
+    icon: ShieldCheck,
+    title: 'Hash-chain ledger',
+    body: 'Every posting is sealed and verifiable.',
+  },
+  {
+    icon: FileSpreadsheet,
+    title: 'GST & TDS ready',
+    body: 'Returns generated from the same ledger.',
+  },
+  {
+    icon: ScanText,
+    title: 'Smart OCR intake',
+    body: 'Receipts and invoices become entries.',
+  },
+  {
+    icon: TrendingUp,
+    title: 'Live intelligence',
+    body: 'Cash-flow and compliance signals.',
+  },
+];
+
+const METRICS = [
+  { value: '₹500Cr+', label: 'Transactions processed' },
+  { value: '99.9%', label: 'Ledger accuracy' },
+  { value: '1,000+', label: 'Businesses' },
+];
 
 const AuthLayout = () => {
-  const { isUniverseMode, isDarkMode } = useTheme();
-
   return (
-    <div className="min-h-screen flex">
-      {/* Left side - Branding */}
-      <div className={clsx(
-        'hidden lg:flex lg:w-1/2 p-12 flex-col justify-between relative overflow-hidden',
-        isUniverseMode
-          ? 'bg-gradient-to-br from-[hsl(270,60%,12%)] via-[hsl(240,40%,10%)] to-[hsl(300,50%,8%)]'
-          : isDarkMode
-            ? 'bg-gradient-to-br from-[hsl(228,30%,12%)] via-[hsl(225,25%,15%)] to-[hsl(230,20%,10%)]'
-            : 'bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800'
-      )}>
-        {isUniverseMode && (
-          <>
-            <div className="absolute inset-0 opacity-40">
-              <div className="absolute top-[10%] left-[15%] w-2 h-2 bg-purple-400 rounded-full animate-pulse" />
-              <div className="absolute top-[30%] right-[20%] w-1.5 h-1.5 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }} />
-              <div className="absolute top-[60%] left-[40%] w-1 h-1 bg-white rounded-full animate-pulse" style={{ animationDelay: '1s' }} />
-              <div className="absolute top-[80%] right-[30%] w-2 h-2 bg-pink-400 rounded-full animate-pulse" style={{ animationDelay: '1.5s' }} />
-              <div className="absolute top-[45%] left-[70%] w-1 h-1 bg-purple-300 rounded-full animate-pulse" style={{ animationDelay: '2s' }} />
-              <div className="absolute top-[20%] left-[60%] w-1.5 h-1.5 bg-cyan-300 rounded-full animate-pulse" style={{ animationDelay: '0.8s' }} />
-            </div>
-            <div className="absolute inset-0"
-              style={{
-                background: 'radial-gradient(ellipse 80% 60% at 20% 80%, hsl(270 100% 40% / 0.15) 0%, transparent 60%), radial-gradient(ellipse 60% 50% at 80% 20%, hsl(190 100% 45% / 0.1) 0%, transparent 60%)',
-              }}
-            />
-          </>
-        )}
+    <div className="relative flex min-h-screen overflow-hidden bg-background">
+      <AmbientBackground variant="auth" density="rich" />
 
-        {isDarkMode && !isUniverseMode && (
-          <div className="absolute inset-0"
-            style={{
-              background: 'radial-gradient(ellipse 70% 50% at 30% 70%, hsl(160 84% 48% / 0.08) 0%, transparent 60%), radial-gradient(ellipse 50% 40% at 70% 30%, hsl(262 83% 65% / 0.06) 0%, transparent 60%)',
-            }}
-          />
-        )}
+      {/* Left — Brand story */}
+      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden border-r border-border/60 p-10 lg:flex xl:p-14">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_70%_at_10%_10%,hsl(var(--primary)/0.16),transparent_60%),radial-gradient(ellipse_60%_60%_at_90%_90%,hsl(var(--secondary)/0.14),transparent_60%)]" />
 
-        <div className="relative z-10">
-          <div className="flex items-center gap-3">
-            <div className={clsx(
-              'w-12 h-12 rounded-xl flex items-center justify-center',
-              isUniverseMode
-                ? 'bg-gradient-to-br from-purple-500 via-pink-500 to-cyan-400 shadow-lg shadow-purple-500/30'
-                : isDarkMode
-                  ? 'bg-white/10 backdrop-blur-sm border border-white/10'
-                  : 'bg-white/20'
-            )}>
-              <Building2 className="w-7 h-7 text-white" />
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="relative">
+            <span className="absolute inset-0 rounded-2xl bg-primary/40 blur-lg" />
+            <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary via-primary to-secondary shadow-xl shadow-primary/30">
+              <Building2 className="h-6 w-6 text-primary-foreground" />
             </div>
-            <span className={clsx(
-              'text-2xl font-bold text-white',
-              isUniverseMode && 'bg-gradient-to-r from-purple-300 via-cyan-300 to-pink-300 bg-clip-text text-transparent'
-            )}>
-              ARTHA
-            </span>
+          </div>
+          <div>
+            <p className="font-display text-2xl font-bold tracking-tight text-foreground">ARTHA</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-muted-foreground">Finance OS</p>
           </div>
         </div>
-        
-        <div className="space-y-6 relative z-10">
-          <h1 className="text-4xl font-bold text-white leading-tight">
-            Modern Accounting<br />for Modern Business
+
+        <div className="relative z-10 max-w-lg">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary backdrop-blur">
+            <Sparkles className="h-3.5 w-3.5 text-accent" />
+            AI-powered financial intelligence
+          </div>
+
+          <h1 className="font-display text-4xl font-bold leading-[1.08] tracking-tight text-foreground xl:text-5xl">
+            Modern accounting for
+            <span className="gradient-text"> modern business.</span>
           </h1>
-          <p className={clsx(
-            'text-lg max-w-md',
-            isUniverseMode ? 'text-purple-200/80' : isDarkMode ? 'text-blue-200/80' : 'text-blue-100'
-          )}>
-            Streamline your financial operations with India-compliant accounting, 
-            GST filing, and real-time insights.
+          <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground">
+            One secure workspace for invoicing, expenses, GST/TDS compliance,
+            bank reconciliation and the intelligence to act on it.
           </p>
-          
-          <div className="grid grid-cols-2 gap-4 mt-8">
-            {[
-              { value: '100%', label: 'GST Compliant' },
-              { value: 'Real-time', label: 'Financial Insights' },
-              { value: 'Secure', label: 'Hash-Chain Ledger' },
-              { value: 'OCR', label: 'Receipt Scanning' },
-            ].map((stat) => (
-              <div key={stat.label} className={clsx(
-                'rounded-lg p-4 transition-all duration-300',
-                isUniverseMode
-                  ? 'bg-white/5 border border-purple-500/20 backdrop-blur-sm hover:border-purple-400/40'
-                  : isDarkMode
-                    ? 'bg-white/5 border border-white/10 backdrop-blur-sm hover:bg-white/10'
-                    : 'bg-white/10 hover:bg-white/15'
-              )}>
-                <div className="text-3xl font-bold text-white">{stat.value}</div>
-                <div className={clsx(
-                  'text-sm',
-                  isUniverseMode ? 'text-purple-300/70' : isDarkMode ? 'text-blue-300/70' : 'text-blue-200'
-                )}>
-                  {stat.label}
-                </div>
+
+          <div className="mt-7 grid grid-cols-2 gap-3">
+            {HIGHLIGHTS.map(({ icon: Icon, title, body }) => (
+              <div
+                key={title}
+                className="group surface surface--glass surface--hover rounded-xl p-3.5"
+              >
+                <span className="icon-tile mb-2.5 flex h-8 w-8 rounded-lg">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <p className="text-xs font-bold text-foreground">{title}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{body}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-7 flex items-center gap-5 border-t border-border/50 pt-5">
+            {METRICS.map((metric) => (
+              <div key={metric.label}>
+                <p className="ledger-number font-display text-xl font-bold text-foreground">{metric.value}</p>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{metric.label}</p>
               </div>
             ))}
           </div>
         </div>
-        
-        <div className={clsx(
-          'text-sm relative z-10',
-          isUniverseMode ? 'text-purple-300/50' : isDarkMode ? 'text-blue-300/50' : 'text-blue-200'
-        )}>
-          &copy; 2026 Artha Financial Solutions. All rights reserved.
+
+        <div className="relative z-10 flex items-center justify-between text-[11px] text-muted-foreground">
+          <span>© 2026 Artha Financial Solutions</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-success" />
+            All systems operational
+          </span>
         </div>
       </div>
 
-      {/* Right side - Auth form */}
-      <div className={clsx(
-        'flex-1 flex items-center justify-center p-8',
-        isUniverseMode ? 'bg-background' : isDarkMode ? 'bg-background' : 'bg-muted'
-      )}>
-        <div className="w-full max-w-md">
-          <Outlet />
+      {/* Right — Form */}
+      <div className="relative flex flex-1 items-center justify-center p-5 sm:p-8 lg:p-12">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_70%_20%,hsl(var(--primary)/0.08),transparent_60%)]" />
+
+        <div className="relative z-10 w-full max-w-md">
+          <div className="mb-7 flex items-center justify-center gap-3 lg:hidden">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary shadow-lg shadow-primary/30">
+              <Building2 className="h-5 w-5 text-primary-foreground" />
+            </div>
+            <div>
+              <p className="font-display text-xl font-bold tracking-tight text-foreground">ARTHA</p>
+              <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-muted-foreground">Finance OS</p>
+            </div>
+          </div>
+
+          <div className="surface surface--glass shine-host rounded-2xl p-6 shadow-2xl sm:p-8">
+            <Outlet />
+          </div>
+
+          <p className="mt-5 text-center text-[11px] text-muted-foreground">
+            Protected by hash-chain audit trails, role-based access and encrypted sessions.
+          </p>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Menu,
   Search,
@@ -16,17 +16,22 @@ import {
   Database,
   FileText,
   BarChart3,
+  Command,
+  Plus,
+  Sparkles,
+  CalendarDays,
+  ShieldCheck,
+  UserCog,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useCan } from '../../utils/permissions';
 import { notificationService } from '../../services/index';
 import { ThemeDropdown } from '../common/ThemeToggle';
 import { Modal } from '../common';
+import CommandPalette from './CommandPalette';
 import clsx from 'clsx';
 import { formatDistanceToNow } from 'date-fns';
 
-// Quick "how ARTHA flows" overview shown to first-time users (auto) and
-// on demand from the ? button in the top bar.
 const ONBOARDING_STEPS = [
   {
     icon: Database,
@@ -73,36 +78,64 @@ const ONBOARDING_STEPS = [
 ];
 
 const roleConfig = {
-  admin: { label: 'Super Admin', color: 'bg-destructive/10 text-destructive', icon: Shield },
-  sub_admin: { label: 'Admin', color: 'bg-amber-100 text-amber-700', icon: Shield },
-  accountant: { label: 'Accountant', color: 'bg-primary/10 text-primary', icon: Calculator },
-  viewer: { label: 'Viewer', color: 'bg-muted text-muted-foreground', icon: Eye },
-  user: { label: 'User', color: 'bg-muted text-muted-foreground', icon: User },
+  admin: { label: 'Super Admin', color: 'border-rose-500/25 bg-rose-500/10 text-rose-500', icon: Shield },
+  sub_admin: { label: 'Admin', color: 'border-amber-500/25 bg-amber-500/10 text-amber-600', icon: Shield },
+  accountant: { label: 'Accountant', color: 'border-primary/25 bg-primary/10 text-primary', icon: Calculator },
+  viewer: { label: 'Viewer', color: 'border-cyan-500/25 bg-cyan-500/10 text-cyan-600', icon: Eye },
+  user: { label: 'User', color: 'border-border bg-muted text-muted-foreground', icon: User },
 };
 
 const typeColors = {
-  info: 'text-blue-500',
-  success: 'text-green-500',
-  warning: 'text-amber-500',
-  error: 'text-red-500',
-  location: 'text-purple-500',
-  payment: 'text-emerald-500',
+  info: 'text-info',
+  success: 'text-success',
+  warning: 'text-warning',
+  error: 'text-destructive',
+  location: 'text-secondary',
+  payment: 'text-success',
   overdue: 'text-orange-500',
-  system: 'text-gray-500',
+  system: 'text-muted-foreground',
 };
+
+const ROUTE_META = [
+  { match: '/dashboard', title: 'Financial Intelligence', eyebrow: 'Overview' },
+  { match: '/ingestion', title: 'Data Ingestion', eyebrow: 'Workspace' },
+  { match: '/tally', title: 'Tally Connect', eyebrow: 'Workspace' },
+  { match: '/invoices/new', title: 'New Invoice', eyebrow: 'Invoices' },
+  { match: '/invoices', title: 'Invoices', eyebrow: 'Operations' },
+  { match: '/expenses/new', title: 'New Expense', eyebrow: 'Expenses' },
+  { match: '/expenses/approval', title: 'Approval Queue', eyebrow: 'Expenses' },
+  { match: '/expenses', title: 'Expenses', eyebrow: 'Operations' },
+  { match: '/accounts', title: 'Chart of Accounts', eyebrow: 'Accounting' },
+  { match: '/journal-entries/new', title: 'New Journal Entry', eyebrow: 'Accounting' },
+  { match: '/journal-entries', title: 'Journal Entries', eyebrow: 'Accounting' },
+  { match: '/ledger-integrity', title: 'Ledger Integrity', eyebrow: 'Accounting' },
+  { match: '/reports/profit-loss', title: 'Profit & Loss', eyebrow: 'Reports' },
+  { match: '/reports/balance-sheet', title: 'Balance Sheet', eyebrow: 'Reports' },
+  { match: '/reports/cash-flow', title: 'Cash Flow', eyebrow: 'Reports' },
+  { match: '/reports/trial-balance', title: 'Trial Balance', eyebrow: 'Reports' },
+  { match: '/reports/aged-receivables', title: 'Aged Receivables', eyebrow: 'Reports' },
+  { match: '/gst', title: 'GST', eyebrow: 'Compliance' },
+  { match: '/tds', title: 'TDS', eyebrow: 'Compliance' },
+  { match: '/signals', title: 'Signals', eyebrow: 'Compliance' },
+  { match: '/statements/upload', title: 'Upload Statement', eyebrow: 'Records' },
+  { match: '/statements', title: 'Statements', eyebrow: 'Records' },
+  { match: '/notifications', title: 'Notifications', eyebrow: 'Records' },
+  { match: '/settings/company', title: 'Company Settings', eyebrow: 'Settings' },
+  { match: '/settings/users', title: 'User Management', eyebrow: 'Settings' },
+];
 
 const Navbar = ({ onToggleSidebar, onMobileMenuClick }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuthStore();
   const can = useCan();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showCommand, setShowCommand] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
 
-  // First-time users get the overview automatically, once per browser.
-  // The ? button in the top bar reopens it at any time.
   useEffect(() => {
     if (!user) return;
     try {
@@ -115,6 +148,18 @@ const Navbar = ({ onToggleSidebar, onMobileMenuClick }) => {
     }
   }, [user]);
 
+  // Global ⌘K / Ctrl+K command palette
+  useEffect(() => {
+    const handler = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShowCommand((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
   const openHelpStep = (path) => {
     setShowHelp(false);
     navigate(path);
@@ -123,6 +168,14 @@ const Navbar = ({ onToggleSidebar, onMobileMenuClick }) => {
   const displayName = user?.name || user?.email?.split('@')[0] || 'User';
   const displayRole = user?.role || user?.roles?.[0] || 'user';
   const displayInitial = displayName.charAt(0).toUpperCase();
+  const role = roleConfig[displayRole] || roleConfig.user;
+  const RoleIcon = role.icon;
+  const isSuperAdmin = user?.role === 'admin' && !user?.companyId;
+
+  const currentMeta =
+    ROUTE_META.find((entry) => location.pathname === entry.match) ||
+    ROUTE_META.find((entry) => location.pathname.startsWith(`${entry.match}/`)) ||
+    { title: 'Artha', eyebrow: 'Workspace' };
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -148,9 +201,7 @@ const Navbar = ({ onToggleSidebar, onMobileMenuClick }) => {
   const handleMarkRead = async (id) => {
     try {
       await notificationService.markRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
-      );
+      setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
       setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch (err) {
       console.error('Failed to mark notification read:', err);
@@ -158,9 +209,7 @@ const Navbar = ({ onToggleSidebar, onMobileMenuClick }) => {
   };
 
   const handleNotificationClick = async (notif) => {
-    if (!notif.isRead) {
-      await handleMarkRead(notif._id);
-    }
+    if (!notif.isRead) await handleMarkRead(notif._id);
     if (notif.link) {
       setShowNotifications(false);
       navigate(notif.link);
@@ -191,256 +240,324 @@ const Navbar = ({ onToggleSidebar, onMobileMenuClick }) => {
   };
 
   return (
-    <header className="sticky top-0 z-30 h-18 backdrop-blur-2xl border-b transition-all duration-300 bg-background/75 border-border/40">
-      <div className="flex items-center justify-between h-full px-4">
-        {/* Left side */}
-        <div className="flex items-center gap-4">
-          <button
-            onClick={onMobileMenuClick}
-            className="lg:hidden p-2.5 hover:bg-muted rounded-xl transition-all duration-300"
-          >
-            <Menu className="w-5 h-5 text-muted-foreground" />
-          </button>
-          <button
-            onClick={onToggleSidebar}
-            className="hidden lg:block p-2.5 hover:bg-muted rounded-xl transition-all duration-300"
-          >
-            <Menu className="w-5 h-5 text-muted-foreground" />
-          </button>
-
-          <div className="hidden md:flex items-center">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Search invoices, expenses..."
-                className="w-80 pl-10 pr-4 py-2.5 bg-muted text-foreground placeholder:text-muted-foreground border-0 rounded-xl text-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-primary focus:bg-background"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Right side */}
-        <div className="flex items-center gap-2">
-          <ThemeDropdown />
-
-          {/* Notifications */}
-          <div className="relative">
+    <>
+      <header className="nav-glass sticky top-0 z-30 h-[4.25rem] transition-all duration-300">
+        <div className="mx-auto flex h-full max-w-[1480px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
+          {/* Left */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="relative p-2.5 hover:bg-muted rounded-xl transition-all duration-300"
+              onClick={onMobileMenuClick}
+              className="pressable flex h-10 w-10 items-center justify-center rounded-xl border border-border/60 bg-card/60 text-muted-foreground hover:border-primary/30 hover:text-primary lg:hidden"
+              aria-label="Open menu"
             >
-              <Bell className="w-5 h-5 text-muted-foreground" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] bg-destructive text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
-              )}
+              <Menu className="h-5 w-5" />
+            </button>
+            <button
+              onClick={onToggleSidebar}
+              className="pressable hidden h-10 w-10 items-center justify-center rounded-xl border border-border/60 bg-card/60 text-muted-foreground hover:border-primary/30 hover:text-primary lg:flex"
+              aria-label="Toggle sidebar"
+            >
+              <Menu className="h-5 w-5" />
             </button>
 
-            {showNotifications && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setShowNotifications(false)}
-                />
-                <div className="absolute right-0 mt-2 w-96 bg-card rounded-xl shadow-xl border border-border/50 z-20 animate-fade-in">
-                  <div className="px-4 py-3 border-b border-border/50 flex items-center justify-between">
-                    <h3 className="font-semibold text-foreground font-display">Notifications</h3>
-                    {unreadCount > 0 && (
-                      <button
-                        onClick={handleMarkAllRead}
-                        className="text-xs text-primary hover:text-primary/80 font-medium flex items-center gap-1 transition-colors"
-                      >
-                        <CheckCheck className="w-3.5 h-3.5" /> Mark all read
-                      </button>
-                    )}
-                  </div>
-                  <div className="max-h-96 overflow-y-auto">
-                    {notifications.length === 0 ? (
-                      <div className="px-4 py-8 text-center text-muted-foreground text-sm">
-                        No notifications yet
+            <div className="hidden min-w-0 md:block">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
+                {currentMeta.eyebrow}
+              </p>
+              <h2 className="truncate font-display text-[15px] font-semibold leading-tight text-foreground">
+                {isSuperAdmin && currentMeta.title === 'Financial Intelligence' ? 'Platform Overview' : currentMeta.title}
+              </h2>
+            </div>
+
+            <button
+              onClick={() => setShowCommand(true)}
+              className="group hidden h-10 w-64 items-center gap-2.5 rounded-xl border border-border/60 bg-card/50 px-3 text-sm text-muted-foreground backdrop-blur-xl transition-all duration-300 hover:border-primary/30 hover:bg-card hover:shadow-lg hover:shadow-primary/10 xl:flex"
+            >
+              <Search className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary" />
+              <span className="flex-1 text-left">Search anything…</span>
+              <kbd className="inline-flex items-center gap-0.5 rounded-md border border-border/70 bg-muted/60 px-1.5 py-0.5 text-[10px] font-semibold">
+                <Command className="h-2.5 w-2.5" />K
+              </kbd>
+            </button>
+
+            <button
+              onClick={() => setShowCommand(true)}
+              className="pressable flex h-10 w-10 items-center justify-center rounded-xl border border-border/60 bg-card/60 text-muted-foreground hover:border-primary/30 hover:text-primary xl:hidden"
+              aria-label="Search"
+            >
+              <Search className="h-[18px] w-[18px]" />
+            </button>
+          </div>
+
+          {/* Right */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="hidden items-center gap-2 rounded-xl border border-border/50 bg-card/40 px-3 py-1.5 lg:flex">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+              </span>
+              <span className="text-[11px] font-semibold text-muted-foreground">Ledger live</span>
+            </div>
+
+            {can(['admin', 'accountant']) && !isSuperAdmin && (
+              <button
+                onClick={() => navigate('/invoices/new')}
+                className="pressable hidden h-10 items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3 text-xs font-semibold text-primary transition-all hover:bg-primary/15 sm:flex"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New
+              </button>
+            )}
+
+            <ThemeDropdown />
+
+            {/* Notifications */}
+            <div className="relative">
+              <button
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="pressable relative flex h-10 w-10 items-center justify-center rounded-xl border border-border/60 bg-card/60 text-muted-foreground hover:border-primary/30 hover:text-primary"
+                aria-label="Notifications"
+              >
+                <Bell className="h-[18px] w-[18px]" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white shadow-lg shadow-destructive/40">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {showNotifications && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setShowNotifications(false)} />
+                  <div className="absolute right-0 z-20 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl backdrop-blur-2xl animate-scale-in sm:w-96">
+                    <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="icon-tile h-8 w-8 rounded-lg">
+                          <Bell className="h-4 w-4" />
+                        </span>
+                        <div>
+                          <h3 className="font-display text-sm font-semibold text-foreground">Notifications</h3>
+                          <p className="text-[10px] text-muted-foreground">{unreadCount} unread</p>
+                        </div>
                       </div>
-                    ) : (
-                      notifications.map((notif) => (
-                        <div
-                          key={notif._id || notif.id}
-                          onClick={() => handleNotificationClick(notif)}
-                          className={clsx(
-                            'px-4 py-3 hover:bg-muted cursor-pointer border-b border-border/30 last:border-0 transition-colors duration-200',
-                            !notif.isRead && 'bg-primary/5'
-                          )}
+                      {unreadCount > 0 && (
+                        <button
+                          onClick={handleMarkAllRead}
+                          className="flex items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary/80"
                         >
-                          <div className="flex items-start gap-3">
-                            {!notif.isRead && (
-                              <div className="w-2 h-2 rounded-full bg-primary mt-1.5 flex-shrink-0" />
+                          <CheckCheck className="h-3.5 w-3.5" /> Mark all
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-[24rem] overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <div className="px-4 py-10 text-center">
+                          <div className="icon-tile mx-auto mb-2 h-10 w-10 rounded-xl">
+                            <Bell className="h-4 w-4" />
+                          </div>
+                          <p className="text-sm font-medium text-foreground">You're all caught up</p>
+                          <p className="mt-1 text-xs text-muted-foreground">No notifications yet.</p>
+                        </div>
+                      ) : (
+                        notifications.map((notif) => (
+                          <button
+                            key={notif._id || notif.id}
+                            onClick={() => handleNotificationClick(notif)}
+                            className={clsx(
+                              'flex w-full items-start gap-3 border-b border-border/30 px-4 py-3 text-left transition-colors last:border-0 hover:bg-muted/60',
+                              !notif.isRead && 'bg-primary/[0.045]'
                             )}
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm text-foreground font-medium truncate">{notif.title}</p>
+                          >
+                            <span className={clsx('mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-muted', typeColors[notif.type] || 'text-muted-foreground')}>
+                              <Bell className="h-3.5 w-3.5" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-2">
+                                <span className="truncate text-sm font-semibold text-foreground">{notif.title}</span>
+                                {!notif.isRead && <span className="h-1.5 w-1.5 flex-none rounded-full bg-primary" />}
+                              </span>
                               {notif.body && (
-                                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.body}</p>
+                                <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{notif.body}</span>
                               )}
-                              <div className="flex items-center gap-2 mt-1">
-                                <span className={clsx('text-[10px] font-medium uppercase', typeColors[notif.type] || 'text-gray-500')}>
+                              <span className="mt-1 flex items-center gap-2">
+                                <span className={clsx('text-[9px] font-bold uppercase tracking-wider', typeColors[notif.type] || 'text-muted-foreground')}>
                                   {notif.type || 'info'}
                                 </span>
-                                <span className="text-xs text-muted-foreground">
-                                  {formatTime(notif.createdAt)}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    )}
+                                <span className="text-[10px] text-muted-foreground">{formatTime(notif.createdAt)}</span>
+                              </span>
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                    <div className="border-t border-border/50 bg-muted/20 px-4 py-2.5">
+                      <button
+                        onClick={() => {
+                          setShowNotifications(false);
+                          navigate('/notifications');
+                        }}
+                        className="text-xs font-semibold text-primary transition-colors hover:text-primary/80"
+                      >
+                        View all notifications →
+                      </button>
+                    </div>
                   </div>
-                  <div className="px-4 py-3 border-t border-border/50">
-                    <button
-                      onClick={() => {
-                        setShowNotifications(false);
-                        navigate('/notifications');
-                      }}
-                      className="text-sm text-primary hover:text-primary/80 font-medium transition-colors duration-200"
-                    >
-                      View all notifications
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-
-          <button
-            onClick={() => setShowHelp(true)}
-            title="How ARTHA works"
-            aria-label="How ARTHA works"
-            className="p-2.5 hover:bg-muted rounded-xl transition-all duration-300"
-          >
-            <HelpCircle className="w-5 h-5 text-muted-foreground" />
-          </button>
-
-          <Modal
-            isOpen={showHelp}
-            onClose={() => setShowHelp(false)}
-            title="How ARTHA works"
-            description="The 60-second flow — from raw data to decisions."
-            size="lg"
-          >
-            <div className="p-6 grid sm:grid-cols-2 gap-4">
-              {ONBOARDING_STEPS.map((step) => (
-                <button
-                  key={step.title}
-                  type="button"
-                  onClick={() => openHelpStep(step.path)}
-                  className="text-left rounded-xl border border-border/40 bg-muted/30 hover:bg-muted p-4 transition-colors"
-                >
-                  <div className="flex items-center gap-2 mb-1">
-                    <step.icon className="w-4 h-4 text-primary" />
-                    <span className="text-sm font-semibold text-foreground">
-                      {step.title}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {step.body}
-                  </p>
-                  <span className="inline-block mt-2 text-xs font-medium text-primary">
-                    {step.cta} →
-                  </span>
-                </button>
-              ))}
+                </>
+              )}
             </div>
-            <div className="px-6 pb-6 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowHelp(false)}
-                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
-              >
-                Got it
-              </button>
-            </div>
-          </Modal>
 
-          {/* User menu */}
-          <div className="relative ml-2">
             <button
-              onClick={() => setShowUserMenu(!showUserMenu)}
-              className="flex items-center gap-2 p-1.5 hover:bg-muted rounded-xl transition-all duration-300"
+              onClick={() => setShowHelp(true)}
+              title="How ARTHA works"
+              aria-label="How ARTHA works"
+              className="pressable hidden h-10 w-10 items-center justify-center rounded-xl border border-border/60 bg-card/60 text-muted-foreground hover:border-primary/30 hover:text-primary sm:flex"
             >
-              <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary/80 rounded-full flex items-center justify-center shadow-lg shadow-primary/20">
-                <span className="text-sm font-medium text-primary-foreground">
-                  {displayInitial}
-                </span>
-              </div>
-              <div className="hidden md:block text-left max-w-[200px]">
-                <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
-                {user?.email && (
-                  <p className="text-xs text-muted-foreground truncate" title={user.email}>{user.email}</p>
-                )}
-                <span className={clsx(
-                  'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
-                  roleConfig[displayRole]?.color || 'bg-muted text-muted-foreground'
-                )}>
-                  {(() => {
-                    const RoleIcon = roleConfig[displayRole]?.icon;
-                    return RoleIcon ? <RoleIcon className="w-3 h-3" /> : null;
-                  })()}
-                  {roleConfig[displayRole]?.label || displayRole}
-                </span>
-              </div>
-              <ChevronDown className="w-4 h-4 text-muted-foreground hidden md:block" />
+              <HelpCircle className="h-[18px] w-[18px]" />
             </button>
 
-            {showUserMenu && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setShowUserMenu(false)}
-                />
-                <div className="absolute right-0 mt-2 w-56 bg-card rounded-xl shadow-xl border border-border/50 z-20 animate-fade-in">
-                  <div className="px-4 py-3 border-b border-border/50">
-                    <p className="text-sm font-medium text-foreground">{displayName}</p>
-                    <p className="text-xs text-muted-foreground mb-1">{user?.email}</p>
-                    <span className={clsx(
-                      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
-                      roleConfig[displayRole]?.color || 'bg-muted text-muted-foreground'
-                    )}>
-                      {(() => {
-                        const RoleIcon = roleConfig[displayRole]?.icon;
-                        return RoleIcon ? <RoleIcon className="w-3 h-3" /> : null;
-                      })()}
-                      {roleConfig[displayRole]?.label || displayRole}
-                    </span>
-                  </div>
-                  {can(['admin']) && (
-                    <div className="py-2">
+            {/* User menu */}
+            <div className="relative ml-0.5">
+              <button
+                onClick={() => setShowUserMenu(!showUserMenu)}
+                className="pressable flex items-center gap-2 rounded-xl border border-transparent p-1 transition-all hover:border-border/60 hover:bg-card/60 sm:pl-1.5 sm:pr-2"
+              >
+                <span className="relative">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-sm font-bold text-primary-foreground shadow-md shadow-primary/25">
+                    {displayInitial}
+                  </span>
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-success" />
+                </span>
+                <span className="hidden max-w-[9rem] text-left md:block">
+                  <span className="block truncate text-xs font-semibold leading-tight text-foreground">{displayName}</span>
+                  <span className={clsx('mt-0.5 inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[9px] font-semibold', role.color)}>
+                    <RoleIcon className="h-2.5 w-2.5" />
+                    {role.label}
+                  </span>
+                </span>
+                <ChevronDown className={clsx('hidden h-3.5 w-3.5 text-muted-foreground transition-transform md:block', showUserMenu && 'rotate-180')} />
+              </button>
+
+              {showUserMenu && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setShowUserMenu(false)} />
+                  <div className="absolute right-0 z-20 mt-2 w-64 overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl backdrop-blur-2xl animate-scale-in">
+                    <div className="relative overflow-hidden border-b border-border/50 p-4">
+                      <div className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-primary/15 blur-2xl" />
+                      <div className="relative flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-base font-bold text-primary-foreground">
+                          {displayInitial}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
+                          <p className="truncate text-[11px] text-muted-foreground">{user?.email}</p>
+                        </div>
+                      </div>
+                      <div className="relative mt-2.5 flex items-center gap-2">
+                        <span className={clsx('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold', role.color)}>
+                          <RoleIcon className="h-2.5 w-2.5" />
+                          {role.label}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-success/20 bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
+                          <ShieldCheck className="h-2.5 w-2.5" /> Verified
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-1.5">
+                      {can(['admin']) && (
+                        <button
+                          onClick={() => {
+                            setShowUserMenu(false);
+                            navigate('/settings/company');
+                          }}
+                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
+                        >
+                          <Settings className="h-4 w-4 text-muted-foreground" />
+                          Company settings
+                        </button>
+                      )}
+                      {can(['admin']) && (
+                        <button
+                          onClick={() => {
+                            setShowUserMenu(false);
+                            navigate('/settings/users');
+                          }}
+                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
+                        >
+                          <UserCog className="h-4 w-4 text-muted-foreground" />
+                          User management
+                        </button>
+                      )}
                       <button
                         onClick={() => {
                           setShowUserMenu(false);
-                          navigate('/settings/company');
+                          navigate('/notifications');
                         }}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted rounded-lg mx-1 transition-colors duration-200"
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
                       >
-                        <Settings className="w-4 h-4" />
-                        Settings
+                        <Bell className="h-4 w-4 text-muted-foreground" />
+                        Notifications
                       </button>
                     </div>
-                  )}
-                  <div className="border-t border-border/50 py-2">
-                    <button
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-destructive hover:bg-destructive/10 rounded-lg mx-1 transition-colors duration-200"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      Logout
-                    </button>
+
+                    <div className="border-t border-border/50 p-1.5">
+                      <button
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        Sign out
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </>
-            )}
+                </>
+              )}
+            </div>
           </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      <CommandPalette isOpen={showCommand} onClose={() => setShowCommand(false)} />
+
+      <Modal
+        isOpen={showHelp}
+        onClose={() => setShowHelp(false)}
+        title="How ARTHA works"
+        description="The 60-second flow — from raw data to decisions."
+        size="lg"
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          {ONBOARDING_STEPS.map((step) => (
+            <button
+              key={step.title}
+              type="button"
+              onClick={() => openHelpStep(step.path)}
+              className="group surface surface--hover surface--edge rounded-xl p-4 text-left"
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <span className="icon-tile h-7 w-7 rounded-lg">
+                  <step.icon className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-sm font-semibold text-foreground">{step.title}</span>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">{step.body}</p>
+              <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary transition-all group-hover:gap-2">
+                {step.cta} →
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            onClick={() => setShowHelp(false)}
+            className="pressable btn-shine inline-flex h-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/85 px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 hover:-translate-y-0.5"
+          >
+            Got it
+          </button>
+        </div>
+      </Modal>
+    </>
   );
 };
 

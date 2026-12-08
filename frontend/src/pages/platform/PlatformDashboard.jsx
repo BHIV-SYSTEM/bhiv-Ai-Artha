@@ -16,6 +16,11 @@ import {
   HeartPulse,
   TrendingUp,
   Database,
+  Sparkles,
+  Globe2,
+  ArrowUpRight,
+  ShieldAlert,
+  Layers3,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -30,12 +35,12 @@ import api from '../../services/api';
 import { formatDate, formatNumber, getRelativeTime } from '../../utils/formatters';
 
 const KPI_CARDS = [
-  { key: 'companies', label: 'Companies', icon: Building2, tint: 'text-primary' },
-  { key: 'admins', label: 'Admins', icon: ShieldCheck, tint: 'text-warning' },
-  { key: 'accountants', label: 'Accountants', icon: UserCog, tint: 'text-info' },
-  { key: 'viewers', label: 'Viewers', icon: Users, tint: 'text-muted-foreground' },
-  { key: 'invoices', label: 'Invoices', icon: FileText, tint: 'text-success' },
-  { key: 'expenses', label: 'Expenses', icon: Receipt, tint: 'text-destructive' },
+  { key: 'companies', label: 'Companies', icon: Building2, tint: 'icon-tile', tone: 'var(--primary)' },
+  { key: 'admins', label: 'Admins', icon: ShieldCheck, tint: 'icon-tile icon-tile--accent', tone: 'var(--warning)' },
+  { key: 'accountants', label: 'Accountants', icon: UserCog, tint: 'icon-tile icon-tile--info', tone: 'var(--info)' },
+  { key: 'viewers', label: 'Viewers', icon: Users, tint: 'icon-tile icon-tile--violet', tone: 'var(--secondary)' },
+  { key: 'invoices', label: 'Invoices', icon: FileText, tint: 'icon-tile icon-tile--success', tone: 'var(--success)' },
+  { key: 'expenses', label: 'Expenses', icon: Receipt, tint: 'icon-tile icon-tile--danger', tone: 'var(--destructive)' },
 ];
 
 const PRODUCT_LABELS = {
@@ -126,13 +131,15 @@ const PlatformDashboard = () => {
     <div>
       <PageHeader
         title="Platform Overview"
-        description="Tenants, accounts, activity and system health"
+        description="Tenants, accounts, activity and system health — the control room for ARTHA."
+        eyebrow="Super Admin · Command centre"
+        icon={Globe2}
         action={
-          <div className="flex items-center gap-3">
-            <Button variant="outline" icon={Plus} onClick={() => navigate('/settings/users')}>
+          <div className="flex items-center gap-2.5">
+            <Button variant="secondary" icon={Plus} onClick={() => navigate('/settings/users')}>
               New tenant
             </Button>
-            <Button variant="outline" icon={RefreshCw} onClick={fetchStats} disabled={loading}>
+            <Button variant="primary" icon={RefreshCw} onClick={fetchStats} disabled={loading}>
               Refresh
             </Button>
           </div>
@@ -157,11 +164,50 @@ const PlatformDashboard = () => {
 
       {!loading && !error && stats && (
         <div className="space-y-6">
+          {/* Super-admin hero */}
+          <section className="surface surface--gradient relative overflow-hidden rounded-2xl p-5 sm:p-6">
+            <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-secondary/15 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-primary/12 blur-3xl" />
+            <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <span className="chip border-rose-500/20 bg-rose-500/10 text-rose-500">
+                    <ShieldCheck className="h-3 w-3" /> Platform control
+                  </span>
+                  <span className="chip">
+                    <Layers3 className="h-3 w-3" /> {formatNumber(totals?.companies ?? 0)} tenants
+                  </span>
+                </div>
+                <h2 className="page-title text-2xl text-foreground sm:text-3xl">
+                  Every tenant, <span className="gradient-text">one nerve centre.</span>
+                </h2>
+                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                  Monitor onboarding, activity, data volume and system health across the ARTHA platform.
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  { label: 'Records', value: formatNumber(companies.reduce((sum, c) => sum + (c.volume?.totalRecords || 0), 0)), icon: Database },
+                  { label: 'Accounts', value: formatNumber(accounts.length), icon: Users },
+                  { label: 'Attention', value: attentionCount, icon: ShieldAlert },
+                ].map(({ label, value, icon: Icon }) => (
+                  <div key={label} className="rounded-xl border border-border/60 bg-card/50 px-3 py-2.5 backdrop-blur">
+                    <Icon className="mb-1 h-3.5 w-3.5 text-primary" />
+                    <p className="ledger-number font-display text-lg font-bold text-foreground">{value}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
           {health && (
             <Card className="p-4">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                  <HeartPulse className="w-4 h-4 text-muted-foreground" />
+                  <span className="icon-tile h-7 w-7 rounded-lg icon-tile--success">
+                    <HeartPulse className="w-3.5 h-3.5" />
+                  </span>
                   System
                 </span>
                 <Badge variant={statusTone(health.status)} size="sm">
@@ -191,20 +237,20 @@ const PlatformDashboard = () => {
           )}
 
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-            {KPI_CARDS.map(({ key, label, icon: Icon, tint }) => (
-              <Card key={key} className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center flex-shrink-0">
-                    <Icon className={`w-5 h-5 ${tint}`} />
-                  </div>
+            {KPI_CARDS.map(({ key, label, icon: Icon, tint, tone }) => (
+              <div key={key} className="stat-card group p-4" style={{ '--tone': tone }}>
+                <div className="relative flex items-center gap-3">
+                  <span className={`${tint} h-10 w-10 flex-none rounded-xl`}>
+                    <Icon className="w-5 h-5" />
+                  </span>
                   <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground truncate">{label}</p>
-                    <p className="text-xl font-bold text-foreground">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground truncate">{label}</p>
+                    <p className="ledger-number font-display text-xl font-bold text-foreground">
                       {formatNumber(totals?.[key] ?? 0)}
                     </p>
                   </div>
                 </div>
-              </Card>
+              </div>
             ))}
           </div>
 

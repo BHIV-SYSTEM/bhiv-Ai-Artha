@@ -3,8 +3,8 @@ import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 
 const Table = ({ children, className, ...props }) => {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border/30">
-      <table className={clsx('min-w-full divide-y divide-border', className)} {...props}>
+    <div className="table-container overflow-x-auto rounded-xl border border-border/50 bg-card/40 backdrop-blur-sm">
+      <table className={clsx('min-w-full divide-y divide-border/60', className)} {...props}>
         {children}
       </table>
     </div>
@@ -13,7 +13,7 @@ const Table = ({ children, className, ...props }) => {
 
 const TableHeader = ({ children, className, ...props }) => {
   return (
-    <thead className={clsx('bg-muted/50', className)} {...props}>
+    <thead className={clsx('sticky top-0 z-[1] bg-muted/60 backdrop-blur-xl', className)} {...props}>
       {children}
     </thead>
   );
@@ -21,7 +21,7 @@ const TableHeader = ({ children, className, ...props }) => {
 
 const TableBody = ({ children, className, ...props }) => {
   return (
-    <tbody className={clsx('bg-card divide-y divide-border', className)} {...props}>
+    <tbody className={clsx('divide-y divide-border/50 bg-transparent', className)} {...props}>
       {children}
     </tbody>
   );
@@ -29,12 +29,12 @@ const TableBody = ({ children, className, ...props }) => {
 
 const TableRow = ({ children, className, onClick, ...props }) => {
   return (
-    <tr 
+    <tr
       className={clsx(
-        'hover:bg-muted/50 transition-all duration-300',
+        'group transition-colors duration-200 hover:bg-primary/[0.045]',
         onClick && 'cursor-pointer',
         className
-      )} 
+      )}
       onClick={onClick}
       {...props}
     >
@@ -43,19 +43,19 @@ const TableRow = ({ children, className, onClick, ...props }) => {
   );
 };
 
-const TableHead = ({ 
-  children, 
-  className, 
-  sortable = false, 
+const TableHead = ({
+  children,
+  className,
+  sortable = false,
   sortDirection,
   onSort,
-  ...props 
+  ...props
 }) => {
   return (
     <th
       className={clsx(
-        'px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider',
-        sortable && 'cursor-pointer select-none hover:bg-muted/50',
+        'px-5 py-3 text-left text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground',
+        sortable && 'cursor-pointer select-none transition-colors hover:text-foreground',
         className
       )}
       onClick={sortable ? onSort : undefined}
@@ -64,13 +64,13 @@ const TableHead = ({
       <div className="flex items-center gap-1">
         {children}
         {sortable && (
-          <span className="text-muted-foreground">
+          <span className="text-muted-foreground/70">
             {sortDirection === 'asc' ? (
-              <ChevronUp className="w-4 h-4" />
+              <ChevronUp className="h-3.5 w-3.5" />
             ) : sortDirection === 'desc' ? (
-              <ChevronDown className="w-4 h-4" />
+              <ChevronDown className="h-3.5 w-3.5" />
             ) : (
-              <ChevronsUpDown className="w-4 h-4" />
+              <ChevronsUpDown className="h-3.5 w-3.5" />
             )}
           </span>
         )}
@@ -82,7 +82,7 @@ const TableHead = ({
 const TableCell = ({ children, className, ...props }) => {
   return (
     <td
-      className={clsx('px-6 py-4 whitespace-nowrap text-sm text-foreground', className)}
+      className={clsx('whitespace-nowrap px-5 py-3.5 text-sm text-foreground', className)}
       {...props}
     >
       {children}

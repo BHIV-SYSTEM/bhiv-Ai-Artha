@@ -12,6 +12,7 @@ import {
   XCircle,
   Clock,
   ExternalLink,
+  TrendingUp as TrendingUpIcon,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -116,6 +117,8 @@ const ExpenseList = () => {
       <PageHeader
         title="Expenses"
         description="Track and manage your business expenses"
+        eyebrow="Operations · Spend control"
+        icon={Receipt}
         action={
           can(['admin', 'accountant']) && (
             <Button onClick={() => navigate('/expenses/new')} icon={Plus}>
@@ -254,37 +257,53 @@ const ExpenseList = () => {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Total Expenses</p>
-          <p className="text-2xl font-bold text-foreground">
-            {formatCurrency(expenses.reduce((sum, e) => sum + parseFloat(e.totalAmount || e.amount || 0), 0))}
-          </p>
-        </Card>
-        <Card className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Pending Approval</p>
-          <p className="text-2xl font-bold text-yellow-600">
-            {expenses.filter((e) => e.status === 'pending').length}
-          </p>
-        </Card>
-        <Card className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Approved</p>
-          <p className="text-2xl font-bold text-green-600">
-            {formatCurrency(
-              expenses.filter((e) => e.status === 'approved').reduce((sum, e) => sum + parseFloat(e.totalAmount || e.amount || 0), 0)
-            )}
-          </p>
-        </Card>
-        <Card className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">This Month</p>
-          <p className="text-2xl font-bold text-blue-600">
-            {formatCurrency(
-              expenses
-                .filter((e) => new Date(e.date).getMonth() === new Date().getMonth())
-                .reduce((sum, e) => sum + parseFloat(e.totalAmount || e.amount || 0), 0)
-            )}
-          </p>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          {
+            label: 'Total expenses',
+            value: formatCurrency(expenses.reduce((sum, e) => sum + parseFloat(e.totalAmount || e.amount || 0), 0)),
+            icon: Receipt,
+            tone: 'var(--primary)',
+            tile: 'icon-tile',
+            color: 'text-foreground',
+          },
+          {
+            label: 'Pending approval',
+            value: expenses.filter((e) => e.status === 'pending').length,
+            icon: Clock,
+            tone: 'var(--warning)',
+            tile: 'icon-tile--accent',
+            color: 'text-warning',
+          },
+          {
+            label: 'Approved',
+            value: formatCurrency(expenses.filter((e) => e.status === 'approved').reduce((sum, e) => sum + parseFloat(e.totalAmount || e.amount || 0), 0)),
+            icon: CheckCircle,
+            tone: 'var(--success)',
+            tile: 'icon-tile--success',
+            color: 'text-success',
+          },
+          {
+            label: 'This month',
+            value: formatCurrency(expenses.filter((e) => new Date(e.date).getMonth() === new Date().getMonth()).reduce((sum, e) => sum + parseFloat(e.totalAmount || e.amount || 0), 0)),
+            icon: TrendingUpIcon,
+            tone: 'var(--info)',
+            tile: 'icon-tile--info',
+            color: 'text-info',
+          },
+        ].map((stat) => (
+          <div key={stat.label} className="stat-card p-4" style={{ '--tone': stat.tone }}>
+            <div className="relative flex items-center gap-3">
+              <span className={`icon-tile h-9 w-9 rounded-xl ${stat.tile}`}>
+                <stat.icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{stat.label}</p>
+                <p className={`ledger-number font-display text-lg font-bold ${stat.color}`}>{stat.value}</p>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

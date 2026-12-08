@@ -34,6 +34,55 @@ export const THEME_CONFIG = {
   },
 };
 
+// Accent palettes — layered on top of any mode (light / dark / universe)
+export const ACCENTS = {
+  EMERALD: 'emerald',
+  VIOLET: 'violet',
+  OCEAN: 'ocean',
+  AMBER: 'amber',
+  ROSE: 'rose',
+  GRAPHITE: 'graphite',
+};
+
+export const ACCENT_CONFIG = {
+  [ACCENTS.EMERALD]: {
+    label: 'Emerald',
+    description: 'Calm, confident finance',
+    swatch: 'hsl(168 76% 38%)',
+    swatchAlt: 'hsl(160 72% 48%)',
+  },
+  [ACCENTS.VIOLET]: {
+    label: 'Violet',
+    description: 'Creative, premium mood',
+    swatch: 'hsl(258 78% 57%)',
+    swatchAlt: 'hsl(196 92% 52%)',
+  },
+  [ACCENTS.OCEAN]: {
+    label: 'Ocean',
+    description: 'Cool, analytical depth',
+    swatch: 'hsl(200 90% 42%)',
+    swatchAlt: 'hsl(250 78% 60%)',
+  },
+  [ACCENTS.AMBER]: {
+    label: 'Amber',
+    description: 'Warm, energetic ledger',
+    swatch: 'hsl(30 94% 48%)',
+    swatchAlt: 'hsl(352 76% 55%)',
+  },
+  [ACCENTS.ROSE]: {
+    label: 'Rose',
+    description: 'Bold, modern statement',
+    swatch: 'hsl(344 78% 52%)',
+    swatchAlt: 'hsl(262 76% 58%)',
+  },
+  [ACCENTS.GRAPHITE]: {
+    label: 'Graphite',
+    description: 'Monochrome, focused work',
+    swatch: 'hsl(219 20% 38%)',
+    swatchAlt: 'hsl(168 60% 42%)',
+  },
+};
+
 // Get system theme preference
 const getSystemTheme = () => {
   if (typeof window === 'undefined') return THEMES.LIGHT;
@@ -56,7 +105,7 @@ const applyTheme = (theme) => {
   }
 };
 
-export const ThemeProvider = ({ children, defaultTheme = THEMES.SYSTEM, storageKey = 'artha-theme' }) => {
+export const ThemeProvider = ({ children, defaultTheme = THEMES.SYSTEM, storageKey = 'artha-theme', accentStorageKey = 'artha-accent' }) => {
   const [theme, setTheme] = useState(() => {
     // Check localStorage first
     if (typeof window !== 'undefined') {
@@ -66,6 +115,19 @@ export const ThemeProvider = ({ children, defaultTheme = THEMES.SYSTEM, storageK
       }
     }
     return defaultTheme;
+  });
+
+  const [accent, setAccentState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(accentStorageKey);
+      if (saved && Object.values(ACCENTS).includes(saved)) {
+        return saved;
+      }
+      // Backwards-compatible: allow old accent values stored as data attribute
+      const attr = window.document.documentElement.getAttribute('data-accent');
+      if (attr && Object.values(ACCENTS).includes(attr)) return attr;
+    }
+    return ACCENTS.EMERALD;
   });
 
   // Resolved theme (actual theme being displayed)
@@ -89,6 +151,17 @@ export const ThemeProvider = ({ children, defaultTheme = THEMES.SYSTEM, storageK
     }
   }, [theme, storageKey]);
 
+  // Apply accent palette
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.document.documentElement.setAttribute('data-accent', accent);
+    try {
+      localStorage.setItem(accentStorageKey, accent);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [accent, accentStorageKey]);
+
   // Listen for system theme changes
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -110,6 +183,19 @@ export const ThemeProvider = ({ children, defaultTheme = THEMES.SYSTEM, storageK
     if (Object.values(THEMES).includes(newTheme)) {
       setTheme(newTheme);
     }
+  }, []);
+
+  // Set accent function
+  const setAccent = useCallback((newAccent) => {
+    if (Object.values(ACCENTS).includes(newAccent)) {
+      setAccentState(newAccent);
+    }
+  }, []);
+
+  // Cycle accent palettes
+  const cycleAccent = useCallback(() => {
+    const order = Object.values(ACCENTS);
+    setAccentState((prev) => order[(order.indexOf(prev) + 1) % order.length]);
   }, []);
 
   // Cycle through themes (light -> dark -> universe -> light)
@@ -150,6 +236,11 @@ export const ThemeProvider = ({ children, defaultTheme = THEMES.SYSTEM, storageK
         isSystemMode,
         themes: THEMES,
         themeConfig: THEME_CONFIG,
+        accent,
+        setAccent,
+        cycleAccent,
+        accents: ACCENTS,
+        accentConfig: ACCENT_CONFIG,
       }}
     >
       {children}

@@ -13,31 +13,34 @@ const Textarea = forwardRef(({
   return (
     <div className={containerClassName}>
       {label && (
-        <label className="block text-sm font-medium text-foreground mb-1">
+        <label className="mb-1.5 block text-sm font-semibold text-foreground">
           {label}
-          {props.required && <span className="text-red-500 ml-1">*</span>}
+          {props.required && <span className="ml-1 text-destructive">*</span>}
         </label>
       )}
-      <textarea
-        ref={ref}
-        rows={rows}
+      <div
         className={clsx(
-          'block w-full rounded-lg border px-3 py-2 text-foreground placeholder:text-muted-foreground',
-          'focus:outline-none focus:ring-2 focus:ring-offset-0 sm:text-sm resize-none',
+          'field-shell rounded-xl border-2 bg-card/60 shadow-sm',
           error
-            ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-            : 'border-border focus:border-blue-500 focus:ring-blue-500',
-          props.disabled && 'bg-muted text-muted-foreground cursor-not-allowed',
-          className
+            ? 'border-destructive/70'
+            : 'border-border/80 hover:border-border focus-within:border-primary/70',
+          props.disabled && 'cursor-not-allowed bg-muted/70 opacity-70'
         )}
-        {...props}
-      />
-      {error && (
-        <p className="mt-1 text-sm text-red-600">{error}</p>
-      )}
-      {helperText && !error && (
-        <p className="mt-1 text-sm text-muted-foreground">{helperText}</p>
-      )}
+      >
+        <textarea
+          ref={ref}
+          rows={rows}
+          className={clsx(
+            'block w-full resize-y rounded-xl bg-transparent px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground/80',
+            'focus:outline-none sm:text-sm',
+            props.disabled && 'cursor-not-allowed',
+            className
+          )}
+          {...props}
+        />
+      </div>
+      {error && <p className="mt-1.5 text-xs font-medium text-destructive">{error}</p>}
+      {helperText && !error && <p className="mt-1.5 text-xs text-muted-foreground">{helperText}</p>}
     </div>
   );
 });

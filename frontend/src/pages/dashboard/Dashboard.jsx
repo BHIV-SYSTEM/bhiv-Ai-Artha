@@ -12,6 +12,8 @@ import {
   Eye,
   Shield,
   Calculator,
+  Sparkles,
+  ArrowRight,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -206,12 +208,20 @@ const Dashboard = () => {
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <section className="surface surface--gradient relative overflow-hidden rounded-2xl p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-primary/15 blur-3xl" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Welcome, {user?.name || 'User'}!</h1>
-          <p className="text-muted-foreground mt-1">Here's your financial overview</p>
+          <span className="chip mb-2 border-primary/20 bg-primary/10 text-primary">
+            <Sparkles className="h-3 w-3 text-accent" /> Financial overview
+          </span>
+          <h1 className="page-title text-2xl text-foreground sm:text-3xl">
+            Welcome back, {user?.name?.split(' ')[0] || 'User'}
+            <span className="gradient-text">.</span>
+          </h1>
+          <p className="text-muted-foreground mt-1.5 text-sm">{currentRoleConfig.description}</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2.5">
           {(userRole === 'admin' || userRole === 'accountant') && (
             <>
               <Button variant="secondary" onClick={() => navigate('/invoices/new')}>
@@ -231,44 +241,48 @@ const Dashboard = () => {
             </Button>
           )}
         </div>
-      </div>
+        </div>
+      </section>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {kpiCards.map((kpi, index) => (
-          <Card key={index} className="p-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">{kpi.title}</p>
-                <p className="text-2xl font-bold text-foreground mt-1">
-                  {kpi.isCurrency === false
-                    ? kpi.value
-                    : formatCurrency(kpi.value)}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {kpiCards.map((kpi, index) => {
+          const toneMap = {
+            blue: { tone: 'var(--info)', tile: 'icon-tile--info' },
+            red: { tone: 'var(--destructive)', tile: 'icon-tile--danger' },
+            yellow: { tone: 'var(--warning)', tile: 'icon-tile--accent' },
+            green: { tone: 'var(--success)', tile: 'icon-tile--success' },
+          };
+          const tone = toneMap[kpi.color] || toneMap.blue;
+          return (
+          <div key={index} className="stat-card group p-5" style={{ '--tone': tone.tone }}>
+            <div className="relative flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{kpi.title}</p>
+                <p className="ledger-number font-display text-2xl font-bold tracking-tight text-foreground mt-1">
+                  {kpi.isCurrency === false ? kpi.value : formatCurrency(kpi.value)}
                 </p>
               </div>
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${colorMap[kpi.color]?.bg || 'bg-gray-100'}`}>
-                <kpi.icon className={`w-5 h-5 ${colorMap[kpi.color]?.text || 'text-gray-600'}`} />
-              </div>
+              <span className={`icon-tile h-10 w-10 rounded-xl ${tone.tile}`}>
+                <kpi.icon className="w-5 h-5" />
+              </span>
             </div>
             {kpi.change !== 0 && (
-              <div className="flex items-center mt-4">
+              <div className="relative flex items-center mt-3">
                 {kpi.changeType === 'increase' ? (
-                  <ArrowUpRight className="w-4 h-4 text-green-500" />
+                  <ArrowUpRight className="w-3.5 h-3.5 text-success" />
                 ) : (
-                  <ArrowDownRight className="w-4 h-4 text-red-500" />
+                  <ArrowDownRight className="w-3.5 h-3.5 text-destructive" />
                 )}
-                <span
-                  className={`text-sm font-medium ${
-                    kpi.changeType === 'increase' ? 'text-green-600' : 'text-red-600'
-                  }`}
-                >
+                <span className={`text-xs font-semibold ${kpi.changeType === 'increase' ? 'text-success' : 'text-destructive'}`}>
                   {Math.abs(kpi.change)}%
                 </span>
-                <span className="text-sm text-muted-foreground ml-1">vs last month</span>
+                <span className="text-[11px] text-muted-foreground ml-1">vs last month</span>
               </div>
             )}
-          </Card>
-        ))}
+          </div>
+          );
+        })}
       </div>
 
       {/* Charts */}

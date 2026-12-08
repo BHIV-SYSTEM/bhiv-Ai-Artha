@@ -125,7 +125,18 @@ export default {
         'rotate-slow': 'rotateSlow 40s linear infinite',
         'twinkle': 'twinkle 3s ease-in-out infinite',
         'float': 'float 6s ease-in-out infinite',
+        'float-slow': 'floatSlow 11s ease-in-out infinite',
         'shimmer': 'shimmer 2s linear infinite',
+        'aurora': 'auroraDrift 22s ease-in-out infinite alternate',
+        'aurora-slow': 'auroraDrift 34s ease-in-out infinite alternate-reverse',
+        'shine': 'shine 3.4s ease-in-out infinite',
+        'page-in': 'pageIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+        'gradient-pan': 'gradientPan 8s ease infinite',
+        'pulse-glow': 'pulseGlow 3.2s ease-in-out infinite',
+        'orbit': 'orbit 26s linear infinite',
+        'ticker': 'ticker 38s linear infinite',
+        'pop': 'pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
+        'sweep': 'sweep 2.8s ease-in-out infinite',
       },
       keyframes: {
         fadeIn: {
@@ -172,6 +183,48 @@ export default {
           '0%': { backgroundPosition: '-200% 0' },
           '100%': { backgroundPosition: '200% 0' },
         },
+        floatSlow: {
+          '0%, 100%': { transform: 'translate3d(0, 0, 0) rotate(0deg)' },
+          '50%': { transform: 'translate3d(0, -18px, 0) rotate(4deg)' },
+        },
+        auroraDrift: {
+          '0%': { transform: 'translate3d(-4%, -2%, 0) scale(1)' },
+          '50%': { transform: 'translate3d(5%, 4%, 0) scale(1.12)' },
+          '100%': { transform: 'translate3d(-2%, 6%, 0) scale(0.96)' },
+        },
+        shine: {
+          '0%': { transform: 'translateX(-130%) skewX(-18deg)', opacity: '0' },
+          '35%': { opacity: '0.55' },
+          '70%, 100%': { transform: 'translateX(220%) skewX(-18deg)', opacity: '0' },
+        },
+        pageIn: {
+          '0%': { opacity: '0', transform: 'translate3d(0, 12px, 0) scale(0.995)' },
+          '100%': { opacity: '1', transform: 'translate3d(0, 0, 0) scale(1)' },
+        },
+        gradientPan: {
+          '0%, 100%': { backgroundPosition: '0% 50%' },
+          '50%': { backgroundPosition: '100% 50%' },
+        },
+        pulseGlow: {
+          '0%, 100%': { opacity: '0.55', transform: 'scale(1)' },
+          '50%': { opacity: '0.95', transform: 'scale(1.06)' },
+        },
+        orbit: {
+          '0%': { transform: 'rotate(0deg) translateX(14px) rotate(0deg)' },
+          '100%': { transform: 'rotate(360deg) translateX(14px) rotate(-360deg)' },
+        },
+        ticker: {
+          '0%': { transform: 'translateX(0)' },
+          '100%': { transform: 'translateX(-50%)' },
+        },
+        pop: {
+          '0%': { opacity: '0', transform: 'scale(0.86)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
+        sweep: {
+          '0%, 100%': { transform: 'translateX(-120%)' },
+          '50%': { transform: 'translateX(120%)' },
+        },
       },
       transitionTimingFunction: {
         'neo': 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
@@ -184,6 +237,12 @@ export default {
         '3xl': '64px',
       },
       boxShadow: {
+        // Aurora Ledger elevation scale
+        'soft': '0 1px 2px hsl(220 40% 10% / 0.04), 0 8px 24px -12px hsl(220 40% 10% / 0.12)',
+        'lift': '0 2px 6px hsl(220 40% 10% / 0.05), 0 18px 38px -18px hsl(220 40% 10% / 0.22)',
+        'lift-lg': '0 6px 16px hsl(220 40% 10% / 0.06), 0 30px 60px -24px hsl(220 40% 10% / 0.3)',
+        'inner-soft': 'inset 0 1px 0 hsl(0 0% 100% / 0.6)',
+        'panel': '0 1px 0 hsl(0 0% 100% / 0.6) inset, 0 24px 60px -32px hsl(220 45% 12% / 0.35)',
         // Light mode neomorphic
         'neo': '8px 8px 16px hsl(220 13% 85%), -8px -8px 16px hsl(0 0% 100%)',
         'neo-inset': 'inset 4px 4px 8px hsl(220 13% 85%), inset -4px -4px 8px hsl(0 0% 100%)',
@@ -219,6 +278,13 @@ export default {
         'gradient-aurora': 'linear-gradient(135deg, hsl(200 95% 62%) 0%, hsl(275 95% 60%) 50%, hsl(288 86% 60%) 100%)',
         // Shimmer
         'shimmer': 'linear-gradient(90deg, transparent 0%, hsl(var(--primary) / 0.1) 50%, transparent 100%)',
+        // Aurora Ledger surfaces
+        'aurora-primary': 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary) / 0.72) 45%, hsl(var(--secondary) / 0.85) 100%)',
+        'aurora-soft': 'linear-gradient(135deg, hsl(var(--primary) / 0.14) 0%, hsl(var(--secondary) / 0.1) 50%, hsl(var(--accent) / 0.12) 100%)',
+        'aurora-line': 'linear-gradient(90deg, transparent, hsl(var(--primary) / 0.5), hsl(var(--secondary) / 0.4), transparent)',
+        'grid-fade': 'linear-gradient(to bottom, transparent, hsl(var(--background)) 75%)',
+        'glass-sheen': 'linear-gradient(145deg, hsl(0 0% 100% / 0.55) 0%, hsl(0 0% 100% / 0.06) 42%, transparent 100%)',
+        'mesh': 'radial-gradient(ellipse 60% 50% at 12% 8%, hsl(var(--primary) / 0.18), transparent 60%), radial-gradient(ellipse 50% 45% at 88% 12%, hsl(var(--secondary) / 0.16), transparent 60%), radial-gradient(ellipse 55% 50% at 50% 100%, hsl(var(--accent) / 0.12), transparent 62%)',
       },
     },
   },

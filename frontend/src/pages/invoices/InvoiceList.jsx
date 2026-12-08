@@ -12,6 +12,9 @@ import {
   Send,
   FileText,
   ExternalLink,
+  CheckCircle2,
+  Clock3,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -100,6 +103,8 @@ const InvoiceList = () => {
       <PageHeader
         title="Invoices"
         description="Manage your invoices and track payments"
+        eyebrow="Operations · Receivables"
+        icon={FileText}
         action={
           can(['admin', 'accountant']) && (
             <Button onClick={() => navigate('/invoices/new')} icon={Plus}>
@@ -290,41 +295,46 @@ const InvoiceList = () => {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Total Invoices</p>
-          <p className="text-2xl font-bold text-foreground">{invoices.length}</p>
-        </Card>
-        <Card className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Paid</p>
-          <p className="text-2xl font-bold text-green-600">
-            {formatCurrency(
-              invoices
-                .filter((i) => i.status === 'paid')
-                .reduce((sum, i) => sum + parseFloat(i.totalAmount || 0), 0)
-            )}
-          </p>
-        </Card>
-        <Card className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Pending</p>
-          <p className="text-2xl font-bold text-yellow-600">
-            {formatCurrency(
-              invoices
-                .filter((i) => ['sent', 'partial'].includes(i.status))
-                .reduce((sum, i) => sum + parseFloat(i.totalAmount || 0), 0)
-            )}
-          </p>
-        </Card>
-        <Card className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Overdue</p>
-          <p className="text-2xl font-bold text-red-600">
-            {formatCurrency(
-              invoices
-                .filter((i) => i.status === 'overdue')
-                .reduce((sum, i) => sum + parseFloat(i.totalAmount || 0), 0)
-            )}
-          </p>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: 'Total invoices', value: invoices.length, icon: FileText, tone: 'var(--primary)', tile: 'icon-tile', color: 'text-foreground' },
+          {
+            label: 'Paid',
+            value: formatCurrency(invoices.filter((i) => i.status === 'paid').reduce((sum, i) => sum + parseFloat(i.totalAmount || 0), 0)),
+            icon: CheckCircle2,
+            tone: 'var(--success)',
+            tile: 'icon-tile--success',
+            color: 'text-success',
+          },
+          {
+            label: 'Pending',
+            value: formatCurrency(invoices.filter((i) => ['sent', 'partial'].includes(i.status)).reduce((sum, i) => sum + parseFloat(i.totalAmount || 0), 0)),
+            icon: Clock3,
+            tone: 'var(--warning)',
+            tile: 'icon-tile--accent',
+            color: 'text-warning',
+          },
+          {
+            label: 'Overdue',
+            value: formatCurrency(invoices.filter((i) => i.status === 'overdue').reduce((sum, i) => sum + parseFloat(i.totalAmount || 0), 0)),
+            icon: AlertTriangle,
+            tone: 'var(--destructive)',
+            tile: 'icon-tile--danger',
+            color: 'text-destructive',
+          },
+        ].map((stat) => (
+          <div key={stat.label} className="stat-card p-4" style={{ '--tone': stat.tone }}>
+            <div className="relative flex items-center gap-3">
+              <span className={`icon-tile h-9 w-9 rounded-xl ${stat.tile}`}>
+                <stat.icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{stat.label}</p>
+                <p className={`ledger-number font-display text-lg font-bold ${stat.color}`}>{stat.value}</p>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
