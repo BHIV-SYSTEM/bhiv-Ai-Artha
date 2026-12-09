@@ -33,21 +33,78 @@ if (process.env.NODE_ENV === 'production') {
   }
 }
 
-// Rate limiting - More lenient for development
+// ─── Global API rate limiting ──────────────────────────────────────────────
+// This is a coarse DoS guard, NOT a per-user quota. The SPA fires many
+// concurrent requests per screen and calls /api/v1/auth/me on every app load,
+// so a low cap logs legitimate users out with 429s. Rules:
+//   • RATE_LIMIT_ENABLED=false        -> disable the global limiter entirely
+//   • RATE_LIMIT_MAX=0                -> same as disabled
+//   • RATE_LIMIT_MAX=N                -> cap N requests / window / IP
+// Legacy/misconfigured low values (e.g. 100 from older env files) are raised
+// to MIN_SAFE_MAX so a stale deployment secret cannot break the app. Set
+// RATE_LIMIT_STRICT=true if you really want the exact low value.
+const rateLimitWindowMs = parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 15 * 60 * 1000;
+const DEFAULT_RATE_LIMIT_MAX = 10000;
+const MIN_SAFE_RATE_LIMIT_MAX = 10000;
+const configuredRateLimitMax = parseInt(process.env.RATE_LIMIT_MAX, 10);
+const rateLimitStrict = process.env.RATE_LIMIT_STRICT === 'true';
+const rateLimitDisabled =
+  process.env.RATE_LIMIT_ENABLED === 'false' || configuredRateLimitMax === 0;
+
+const effectiveRateLimitMax =
+  Number.isFinite(configuredRateLimitMax) && configuredRateLimitMax > 0
+    ? rateLimitStrict
+      ? configuredRateLimitMax
+      : Math.max(configuredRateLimitMax, MIN_SAFE_RATE_LIMIT_MAX)
+    : DEFAULT_RATE_LIMIT_MAX;
+
+if (rateLimitDisabled) {
+  logger.warn('[RATE_LIMIT] Global API limiter is DISABLED (RATE_LIMIT_ENABLED=false / RATE_LIMIT_MAX=0)');
+} else {
+  logger.info(
+    `[RATE_LIMIT] Global API limiter: ${effectiveRateLimitMax} requests / ${Math.round(
+      rateLimitWindowMs / 60000
+    )} min per IP`
+  );
+}
+
 export const limiter = rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX) || 1000, // Increased from 100 to 1000
-  message: 'Too many requests from this IP, please try again later',
+  windowMs: rateLimitWindowMs,
+  max: effectiveRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-  // Skip rate limiting for machine-to-machine endpoints (connector ingest, health checks)
+  // Skip paths that are polled constantly or are machine-to-machine.
   skip: (req) => {
+    if (rateLimitDisabled) return true;
+    if (req.method === 'OPTIONS') return true;
+
     const path = req.originalUrl || req.path;
     // Connector ingest is machine-to-machine — must not be rate-limited
     if (path.startsWith('/api/v1/tally-connect/ingest')) return true;
     // Health endpoints
     if (path === '/health' || path === '/ready' || path === '/live') return true;
+    // Session probe: called on every SPA load/hydrate. Never count it, or a
+    // single user can exhaust their own quota just by navigating/refreshing.
+    if (path.startsWith('/api/v1/auth/me')) return true;
     return false;
+  },
+  // Return the JSON shape the frontend interceptor expects.
+  handler: (req, res) => {
+    const resetTime = req.rateLimit?.resetTime;
+    const retryAfterSeconds = resetTime
+      ? Math.max(1, Math.ceil((new Date(resetTime).getTime() - Date.now()) / 1000))
+      : Math.ceil(rateLimitWindowMs / 1000);
+    const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+    res.setHeader('Retry-After', retryAfterSeconds);
+    return res.status(429).json({
+      success: false,
+      error: 'RATE_LIMITED',
+      code: 'RATE_LIMITED',
+      message: `Too many requests. Please wait about ${minutes} minute${
+        minutes === 1 ? '' : 's'
+      } and try again.`,
+      retryAfter: retryAfterSeconds,
+    });
   },
 });
 
@@ -63,7 +120,12 @@ export const authPasswordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: parseInt(process.env.AUTH_PASSWORD_RATE_LIMIT_MAX, 10) || 50,
   keyGenerator: authRateLimitKey,
-  message: 'Too many login attempts from this IP. Try again in a few minutes.',
+  message: {
+    success: false,
+    error: 'RATE_LIMITED',
+    code: 'RATE_LIMITED',
+    message: 'Too many login attempts. Please wait a few minutes and try again.',
+  },
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
@@ -74,7 +136,12 @@ export const authSignupLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: parseInt(process.env.AUTH_SIGNUP_RATE_LIMIT_MAX, 10) || 20,
   keyGenerator: authRateLimitKey,
-  message: 'Too many signup attempts from this IP. Try again in a few minutes.',
+  message: {
+    success: false,
+    error: 'RATE_LIMITED',
+    code: 'RATE_LIMITED',
+    message: 'Too many signup attempts. Please wait a few minutes and try again.',
+  },
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,

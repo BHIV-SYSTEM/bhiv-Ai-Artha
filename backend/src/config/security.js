@@ -6,7 +6,8 @@ export default {
     },
     api: {
       windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-      max: parseInt(process.env.RATE_LIMIT_MAX) || 100
+      // 0 disables the limiter upstream; keep the same safe default here.
+      max: parseInt(process.env.RATE_LIMIT_MAX) || 10000
     }
   },
 };

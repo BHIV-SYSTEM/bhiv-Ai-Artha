@@ -53,7 +53,7 @@ const generateProductionConfig = () => {
     JWT_REFRESH_SECRET: config.JWT_REFRESH_SECRET,
     HMAC_SECRET: config.HMAC_SECRET,
     RATE_LIMIT_WINDOW_MS: '900000',
-    RATE_LIMIT_MAX: '100',
+    RATE_LIMIT_MAX: '10000',
     REDIS_HOST: 'redis',
     REDIS_PORT: '6379',
     REDIS_PASSWORD: config.REDIS_PASSWORD,

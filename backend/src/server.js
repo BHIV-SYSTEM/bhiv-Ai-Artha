@@ -167,8 +167,28 @@ connectDB();
 
 const app = express();
 
-// Render / reverse proxies: required so rate limits and req.ip use the real client (X-Forwarded-For).
-app.set('trust proxy', process.env.TRUST_PROXY === '0' || process.env.TRUST_PROXY === 'false' ? false : 1);
+/**
+ * Reverse-proxy trust chain.
+ * Express needs this so `req.ip` (and therefore rate limiting) uses the real
+ * client instead of the proxy's IP. Modes:
+ *   unset / ""  -> 1 hop (Render / single Nginx)        [default]
+ *   TRUST_PROXY=0|false -> do not trust any proxy
+ *   TRUST_PROXY=true    -> trust all proxies (permissive; avoid in prod)
+ *   TRUST_PROXY=2       -> Cloudflare + Nginx in front of the app
+ *   TRUST_PROXY=loopback,linklocal,uniquelocal -> Express preset/subnets
+ */
+function resolveTrustProxy(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return 1;
+  const value = String(raw).trim();
+  const lowered = value.toLowerCase();
+  if (lowered === 'false' || value === '0') return false;
+  if (lowered === 'true') return true;
+  const hops = Number(value);
+  if (Number.isInteger(hops) && hops >= 0) return hops;
+  return value; // Express accepts presets such as "loopback" or a subnet list
+}
+
+app.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
 
 const ALLOWED_ORIGINS = buildAllowedOrigins({
   frontendUrl: SPA_URL,
