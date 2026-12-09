@@ -1,13 +1,51 @@
 services:
+  mongo:
+    image: mongo:7
+    container_name: artha-mongo-prod
+    restart: always
+    env_file:
+      - .env
+    entrypoint:
+      - bash
+      - -c
+      - |
+        if [ -z "$$MONGO_INITDB_ROOT_USERNAME" ] || [ -z "$$MONGO_INITDB_ROOT_PASSWORD" ]; then
+          echo "MONGO_INITDB_ROOT_USERNAME and MONGO_INITDB_ROOT_PASSWORD must be set in .env" >&2
+          exit 1
+        fi
+        printf '%s' "artha-rs0-$${MONGO_INITDB_ROOT_PASSWORD}" | base64 | tr -d '\n' > /tmp/mongo-replica.key
+        chown mongodb:mongodb /tmp/mongo-replica.key
+        chmod 400 /tmp/mongo-replica.key
+        exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /tmp/mongo-replica.key
+    volumes:
+      - artha-mongo-data:/data/db
+    networks:
+      - artha-network
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          mongosh --quiet \
+            -u "$$MONGO_INITDB_ROOT_USERNAME" \
+            -p "$$MONGO_INITDB_ROOT_PASSWORD" \
+            --authenticationDatabase admin \
+            --eval "try { if (!rs.status().ok) throw 1; } catch (e) { const r = rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }); if (!r.ok) quit(1); } if (!db.hello().isWritablePrimary) quit(1);"
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
   backend:
     image: bhiv/artha-backend:IMG_TAG
     container_name: artha-backend-prod
     restart: always
     ports:
       - "5002:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
     environment:
       NODE_ENV: production
-      MONGODB_URI: ${MONGODB_URI}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       HMAC_SECRET: ${HMAC_SECRET}
@@ -46,6 +84,8 @@ services:
       retries: 3
 
 volumes:
+  artha-mongo-data:
+    driver: local
   artha-uploads:
     driver: local
   artha-logs:

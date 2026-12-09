@@ -145,9 +145,6 @@ jobs:
             # Generate target compose file from template
             sed "s|IMG_TAG|${{ needs.build.outputs.sha_short }}|g" docker-compose.production.template.yml > docker-compose.production.yml
             
-            # Runtime environment variables injection (Atlas MongoDB URI)
-            export MONGODB_URI='${{ secrets.MONGODB_URI }}'
-            
             # Validate compose config before deploy
             docker compose -f docker-compose.production.yml config
             
@@ -266,9 +263,6 @@ jobs:
               echo "🚨 Deployment failed! Rolling back to last healthy tag: $LAST_HEALTHY_TAG"
               
               sed "s|IMG_TAG|$LAST_HEALTHY_TAG|g" docker-compose.production.template.yml > docker-compose.production.yml
-              
-              # Runtime environment variables injection (Atlas MongoDB URI)
-              export MONGODB_URI='${{ secrets.MONGODB_URI }}'
               
               echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
               docker compose -f docker-compose.production.yml pull
