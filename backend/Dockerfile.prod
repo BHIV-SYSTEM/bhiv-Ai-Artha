@@ -12,7 +12,7 @@ RUN npm ci --only=production --ignore-scripts
 COPY . .
 
 # Remove dev files
-RUN rm -rf tests scripts
+RUN rm -rf tests
 
 # Production image
 FROM node:18-alpine
