@@ -29,6 +29,11 @@ export const getDealers = async (req, res) => {
 export const getDealerById = async (req, res) => {
   try {
     const dealer = await dealerService.getDealerById(req.params.id);
+    // Scoped query: a dealer outside this workspace (or missing) is a 404 —
+    // never a 200 with a null body.
+    if (!dealer) {
+      return res.status(404).json({ success: false, message: 'Dealer not found' });
+    }
     res.json({ success: true, data: dealer });
   } catch (error) {
     logger.error('Get dealer error:', error);
@@ -39,6 +44,9 @@ export const getDealerById = async (req, res) => {
 export const updateDealer = async (req, res) => {
   try {
     const dealer = await dealerService.updateDealer(req.params.id, req.body);
+    if (!dealer) {
+      return res.status(404).json({ success: false, message: 'Dealer not found' });
+    }
     res.json({ success: true, data: dealer });
   } catch (error) {
     logger.error('Update dealer error:', error);
@@ -48,7 +56,10 @@ export const updateDealer = async (req, res) => {
 
 export const deleteDealer = async (req, res) => {
   try {
-    await dealerService.deleteDealer(req.params.id);
+    const dealer = await dealerService.deleteDealer(req.params.id);
+    if (!dealer) {
+      return res.status(404).json({ success: false, message: 'Dealer not found' });
+    }
     res.json({ success: true, message: 'Dealer deactivated' });
   } catch (error) {
     logger.error('Delete dealer error:', error);

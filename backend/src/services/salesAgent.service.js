@@ -3,11 +3,15 @@ import Dealer from '../models/Dealer.js';
 import Visit from '../models/Visit.js';
 import LocationPing from '../models/LocationPing.js';
 import logger from '../config/logger.js';
+import { runWithScope } from '../utils/companyScope.js';
 
 class SalesAgentService {
   async createAgent(data) {
     if (!data.agentCode) {
-      const count = await SalesAgent.countDocuments();
+      // agentCode has a GLOBAL unique index — count across all workspaces so
+      // two tenants never generate the same AGT-00001.
+      const count = await runWithScope({ workspace: null },
+        async () => await SalesAgent.countDocuments());
       data.agentCode = `AGT-${String(count + 1).padStart(5, '0')}`;
     }
     return SalesAgent.create(data);

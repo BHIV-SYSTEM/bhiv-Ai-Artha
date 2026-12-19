@@ -11,6 +11,7 @@ import {
   TrendingUp,
   Scale,
   Users,
+  Truck,
   FileSpreadsheet,
   Calculator,
   Settings,
@@ -96,6 +97,7 @@ const menuItems = [
       { title: 'Cash Flow', path: '/reports/cash-flow', icon: PieChart },
       { title: 'Trial Balance', path: '/reports/trial-balance', icon: BookOpen },
       { title: 'Aged Receivables', path: '/reports/aged-receivables', icon: Users },
+      { title: 'Aged Payables', path: '/reports/aged-payables', icon: Truck },
     ],
   },
   {

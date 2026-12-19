@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import companyScope from '../utils/companyScope.js';
 
 const dealerSchema = new mongoose.Schema({
   dealerCode: {
@@ -154,5 +155,15 @@ dealerSchema.virtual('isOverdue').get(function () {
 dealerSchema.virtual('creditAvailable').get(function () {
   return this.creditLimit - this.outstandingBalance;
 });
+
+dealerSchema.add({
+  companyId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Company',
+    default: null,
+    index: true,
+  },
+});
+dealerSchema.plugin(companyScope);
 
 export default mongoose.model('Dealer', dealerSchema);

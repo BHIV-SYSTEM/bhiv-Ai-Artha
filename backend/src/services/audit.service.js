@@ -1,6 +1,19 @@
 import crypto from 'crypto';
 import AuditEvent from '../models/AuditEvent.js';
 import logger from '../config/logger.js';
+import { runWithScope } from '../utils/companyScope.js';
+
+/**
+ * The audit hash chain is platform-global infrastructure: chain state,
+ * chain verification and the admin forensic export must see EVERY event
+ * regardless of workspace, or linkage checks would report false breaks.
+ * They therefore run in a workspace-less scope (queries unscoped), while
+ * normal per-entity/per-summary reads stay workspace-isolated via the
+ * companyScope plugin on AuditEvent.
+ */
+function runUnscoped(fn) {
+  return runWithScope({ workspace: null }, fn);
+}
 
 class AuditService {
   constructor() {
@@ -19,7 +32,8 @@ class AuditService {
 
   async _doInit() {
     try {
-      const lastEvent = await AuditEvent.findOne({}).sort({ chainPosition: -1 }).select('hash chainPosition');
+      const lastEvent = await runUnscoped(async () =>
+        await AuditEvent.findOne({}).sort({ chainPosition: -1 }).select('hash chainPosition'));
       if (lastEvent) {
         this._lastHash = lastEvent.hash;
         this._chainPosition = lastEvent.chainPosition;
@@ -124,6 +138,11 @@ class AuditService {
 
       const event = new AuditEvent({
         eventId,
+        // Persist EXACTLY the timestamp that was hashed above: mongoose
+        // `timestamps` would otherwise assign createdAt at construction/save
+        // (a few ms later) and verifyChain would recompute a different hash —
+        // the chain could never verify. (Pre-existing defect, fixed Day 3.)
+        createdAt: tempEvent.createdAt,
         eventType: data.eventType,
         category: data.category,
         severity: data.severity || 'info',
@@ -161,7 +180,8 @@ class AuditService {
   }
 
   async verifyChain() {
-    const events = await AuditEvent.find({}).sort({ chainPosition: 1 });
+    const events = await runUnscoped(async () =>
+      await AuditEvent.find({}).sort({ chainPosition: 1 }));
     if (events.length === 0) return { isValid: true, totalEntries: 0, errors: [] };
 
     const errors = [];
@@ -320,6 +340,9 @@ class AuditService {
   }
 
   async exportAuditTrail(filters = {}, _format = 'json') {
+    // Workspace-scoped: admins export their own tenant's trail only.
+    // Pre-tenancy legacy events (companyId null) are excluded until a backfill
+    // is approved — see CAPABILITY_INVENTORY.md (blocked item).
     const events = await AuditEvent.find(filters).sort({ createdAt: 1 }).lean();
     return events;
   }

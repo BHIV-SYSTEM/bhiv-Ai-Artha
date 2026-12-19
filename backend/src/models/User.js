@@ -33,7 +33,7 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['admin', 'sub_admin', 'accountant', 'viewer'],
+    enum: ['admin', 'sub_admin', 'accountant', 'viewer', 'ceo', 'co_founder'],
     default: 'viewer',
   },
   // Client company this user belongs to. Null = personal workspace

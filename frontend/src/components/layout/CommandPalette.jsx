@@ -13,6 +13,7 @@ import {
   Scale,
   PieChart,
   Users,
+  Truck,
   FileSpreadsheet,
   Calculator,
   Radio,
@@ -51,6 +52,7 @@ const ROUTES = [
   { title: 'Cash Flow', hint: 'Liquidity movement', path: '/reports/cash-flow', icon: PieChart, group: 'Reports' },
   { title: 'Trial Balance', hint: 'Debits vs credits', path: '/reports/trial-balance', icon: BookOpen, group: 'Reports' },
   { title: 'Aged Receivables', hint: 'Outstanding by age', path: '/reports/aged-receivables', icon: Users, group: 'Reports' },
+  { title: 'Aged Payables', hint: 'Vendor bills by age', path: '/reports/aged-payables', icon: Truck, group: 'Reports' },
 
   { title: 'GST', hint: 'GSTR packets', path: '/gst', icon: FileSpreadsheet, group: 'Compliance' },
   { title: 'TDS', hint: 'Deduct, deposit, file', path: '/tds', icon: Calculator, group: 'Compliance' },

@@ -89,6 +89,11 @@ import mitraRoutes from './routes/mitra.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 import dealerRoutes from './routes/dealer.routes.js';
 import salesAgentRoutes from './routes/salesAgent.routes.js';
+import customerRoutes from './routes/customer.routes.js';
+import vendorRoutes from './routes/vendor.routes.js';
+import approvalRoutes from './routes/approval.routes.js';
+import budgetRoutes from './routes/budget.routes.js';
+import projectRoutes from './routes/project.routes.js';
 import setuIngestRoutes from './routes/setuIngest.routes.js';
 import observabilityService from './services/observability.service.js';
 import bankingService from './services/banking.service.js';
@@ -474,6 +479,11 @@ app.use('/api/v1/mitra', mitraRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/dealers', dealerRoutes);
 app.use('/api/v1/sales-agents', salesAgentRoutes);
+app.use('/api/v1/customers', customerRoutes);
+app.use('/api/v1/vendors', vendorRoutes);
+app.use('/api/v1/approvals', approvalRoutes);
+app.use('/api/v1/budgets', budgetRoutes);
+app.use('/api/v1/projects', projectRoutes);
 
 // SETU callback webhook endpoint (delegated to setuDispatch service)
 // Protected by HMAC signature verification for external webhook security

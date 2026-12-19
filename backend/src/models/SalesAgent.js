@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import companyScope from '../utils/companyScope.js';
 
 const salesAgentSchema = new mongoose.Schema({
   agentCode: {
@@ -106,5 +107,15 @@ salesAgentSchema.virtual('targetProgress').get(function () {
   if (!this.targetAmount) return 0;
   return Math.min(100, Math.round((this.targetAchieved / this.targetAmount) * 100));
 });
+
+salesAgentSchema.add({
+  companyId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Company',
+    default: null,
+    index: true,
+  },
+});
+salesAgentSchema.plugin(companyScope);
 
 export default mongoose.model('SalesAgent', salesAgentSchema);

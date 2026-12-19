@@ -774,6 +774,7 @@ class FinancialReportsService {
     try {
       const invoices = await Invoice.find({
         status: { $in: ['sent', 'partial', 'overdue'] },
+        type: { $ne: 'purchase' },
         invoiceDate: { $lte: new Date(asOfDate) },
       }).sort({ dueDate: 1 });
 
@@ -1205,8 +1206,12 @@ class FinancialReportsService {
       const bankYearCredits = new Decimal(bankYearStats?.[0]?.totalCredits || 0);
       const bankYearDebits = new Decimal(bankYearStats?.[0]?.totalDebits || 0);
 
-      // Get invoice stats (all time)
+      // Get invoice stats (all time) — sales invoices only; purchase bills
+      // are accounts payable and must not inflate receivable totals.
       const invoiceStats = await Invoice.aggregate([
+        {
+          $match: { type: { $ne: 'purchase' } },
+        },
         {
           $group: {
             _id: '$status',

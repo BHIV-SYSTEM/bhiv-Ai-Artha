@@ -5,11 +5,16 @@ import TallyVoucher from '../models/TallyVoucher.js';
 import crypto from 'node:crypto';
 import logger from '../config/logger.js';
 import notificationEvent from './notificationEvent.service.js';
+import { runWithScope } from '../utils/companyScope.js';
 
 class DealerService {
   async createDealer(data) {
     if (!data.dealerCode) {
-      const count = await Dealer.countDocuments();
+      // dealerCode has a GLOBAL unique index, so the sequence must be counted
+      // across all workspaces — a workspace-scoped count returns 0 for the
+      // second tenant and would generate a duplicate DLR-00001.
+      const count = await runWithScope({ workspace: null },
+        async () => await Dealer.countDocuments());
       data.dealerCode = `DLR-${String(count + 1).padStart(5, '0')}`;
     }
     return Dealer.create(data);

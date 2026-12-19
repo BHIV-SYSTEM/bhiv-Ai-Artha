@@ -1,5 +1,7 @@
 import financialReportsService from '../services/financialReports.service.js';
 import statutoryReportsService from '../services/statutoryReports.service.js';
+import purchaseInvoiceService from '../services/purchaseInvoice.service.js';
+import forecastService from '../services/forecast.service.js';
 import logger from '../config/logger.js';
 import { randomUUID } from 'crypto';
 import auditService from '../services/audit.service.js';
@@ -285,6 +287,56 @@ export const getAgedReceivables = async (req, res) => {
     });
   } catch (error) {
     logger.error('Get aged receivables error:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @desc    Generate Aged Payables Report (accounts payable by vendor)
+// @route   GET /api/v1/reports/aged-payables
+// @access  Private
+export const getAgedPayables = async (req, res) => {
+  try {
+    const { asOfDate } = req.query;
+
+    const report = await purchaseInvoiceService.getAgedPayables(
+      asOfDate || new Date()
+    );
+
+    res.json({
+      success: true,
+      data: report,
+    });
+  } catch (error) {
+    logger.error('Get aged payables error:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @desc    Cash-flow FORECAST — forward projection from known commitments
+//          (opening cash actual from the ledger; flows are estimates, never
+//          posted — see forecast.service assumptions/disclaimer)
+// @route   GET /api/v1/reports/cash-flow-forecast
+// @access  Private
+export const getCashFlowForecast = async (req, res) => {
+  try {
+    const forecast = await forecastService.getCashFlowForecast({
+      horizonDays: req.query.horizonDays,
+      granularity: req.query.granularity,
+      collectionDelayDays: req.query.collectionDelayDays,
+    });
+
+    res.json({
+      success: true,
+      data: forecast,
+    });
+  } catch (error) {
+    logger.error('Get cash-flow forecast error:', error);
     res.status(500).json({
       success: false,
       message: error.message,

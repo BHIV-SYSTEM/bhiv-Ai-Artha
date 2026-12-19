@@ -6,6 +6,7 @@ import {
   getCashFlow,
   getTrialBalance,
   getAgedReceivables,
+  getAgedPayables,
   getDashboardSummary,
   getReportPeriodContext,
   getGSTSummaryReport,
@@ -18,6 +19,7 @@ import {
   getRevenueExpensesChart,
   getExpenseBreakdown,
   getBankTransactionTimeline,
+  getCashFlowForecast,
 } from '../controllers/reports.controller.js';
 import { protect, authorize } from '../middleware/auth.js';
 
@@ -32,9 +34,11 @@ router.route('/balance-sheet').get(authorize('admin', 'accountant', 'viewer'), g
 router.route('/balance-sheet/export').get(authorize('admin', 'accountant', 'viewer'), exportBalanceSheetPDF);
 router.route('/cash-flow').get(authorize('admin', 'accountant', 'viewer'), getCashFlow);
 router.route('/cash-flow/export').get(authorize('admin', 'accountant', 'viewer'), exportCashFlowPDF);
+router.route('/cash-flow-forecast').get(authorize('admin', 'accountant', 'viewer'), getCashFlowForecast);
 router.route('/trial-balance').get(authorize('admin', 'accountant', 'viewer'), getTrialBalance);
 router.route('/trial-balance/export').get(authorize('admin', 'accountant', 'viewer'), exportTrialBalancePDF);
 router.route('/aged-receivables').get(authorize('admin', 'accountant', 'viewer'), getAgedReceivables);
+router.route('/aged-payables').get(authorize('admin', 'accountant', 'viewer'), getAgedPayables);
 router.route('/dashboard').get(authorize('admin', 'accountant', 'viewer'), getDashboardSummary);
 router.route('/period-context').get(authorize('admin', 'accountant', 'viewer'), getReportPeriodContext);
 router.route('/gst-summary').get(authorize('admin', 'accountant', 'viewer'), getGSTSummaryReport);

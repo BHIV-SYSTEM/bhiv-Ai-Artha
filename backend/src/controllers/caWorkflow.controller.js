@@ -99,7 +99,7 @@ class CAWorkflowController {
         Expense.find({ status: 'pending' }).sort({ date: -1 }).limit(5)
           .select('vendor totalAmount date description').lean(),
         JournalEntry.countDocuments({ status: { $in: ['DRAFT', 'draft', 'VALIDATED', 'validated'] } }),
-        Invoice.countDocuments({ status: { $in: ['sent', 'partial', 'overdue'] }, dueDate: { $lt: startOfToday } }),
+        Invoice.countDocuments({ status: { $in: ['sent', 'partial', 'overdue'] }, type: { $ne: 'purchase' }, dueDate: { $lt: startOfToday } }),
         GSTReturn.countDocuments({ status: 'draft' }),
         TDSEntry.countDocuments({ status: 'deposited' }),
         TDSEntry.countDocuments({ status: 'deducted' }),

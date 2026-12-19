@@ -8,6 +8,11 @@ import JournalEntry from '../models/JournalEntry.js';
 import LedgerEntry from '../models/LedgerEntry.js';
 import Payment from '../models/Payment.js';
 import AuditEvent from '../models/AuditEvent.js';
+import { runWithScope } from '../utils/companyScope.js';
+
+// Audit health/chain checks are platform-global: run them workspace-less so a
+// scoped request context can't filter the chain into false "linkage broken".
+const runUnscoped = (fn) => runWithScope({ workspace: null }, fn);
 
 class ObservabilityService {
   constructor() {
@@ -168,10 +173,10 @@ class ObservabilityService {
   async getPaymentHealth() {
     try {
       const [total, completed, failed, pending] = await Promise.all([
-        Payment.countDocuments({}),
-        Payment.countDocuments({ status: 'completed' }),
-        Payment.countDocuments({ status: 'failed' }),
-        Payment.countDocuments({ status: { $in: ['initiated', 'processing'] } }),
+        runUnscoped(async () => await Payment.countDocuments({})),
+        runUnscoped(async () => await Payment.countDocuments({ status: 'completed' })),
+        runUnscoped(async () => await Payment.countDocuments({ status: 'failed' })),
+        runUnscoped(async () => await Payment.countDocuments({ status: { $in: ['initiated', 'processing'] } })),
       ]);
 
       return { status: 'healthy', total, completed, failed, pending };
@@ -183,10 +188,11 @@ class ObservabilityService {
   async getAuditHealth() {
     try {
       const [total, todayCount, chainIntegrity] = await Promise.all([
-        AuditEvent.countDocuments({}),
-        AuditEvent.countDocuments({
-          createdAt: { $gte: new Date(new Date().setHours(0, 0, 0, 0)) },
-        }),
+        runUnscoped(async () => await AuditEvent.countDocuments({})),
+        runUnscoped(async () =>
+          await AuditEvent.countDocuments({
+            createdAt: { $gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+          })),
         this.verifyAuditChain(),
       ]);
 
@@ -201,7 +207,8 @@ class ObservabilityService {
 
   async verifyAuditChain() {
     try {
-      const events = await AuditEvent.find({}).sort({ chainPosition: 1 }).limit(100);
+      const events = await runUnscoped(async () =>
+        await AuditEvent.find({}).sort({ chainPosition: 1 }).limit(100));
       if (events.length === 0) return { isValid: true, checked: 0 };
 
       let isValid = true;

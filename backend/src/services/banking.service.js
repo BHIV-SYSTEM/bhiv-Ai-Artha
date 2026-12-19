@@ -360,7 +360,7 @@ class BankingService {
     const statement = await BankStatement.findById(statementId);
     if (!statement) throw new Error('Bank statement not found');
 
-    const invoices = await Invoice.find({ status: { $in: ['sent', 'partial'] } });
+    const invoices = await Invoice.find({ status: { $in: ['sent', 'partial'] }, type: { $ne: 'purchase' } });
     const expenses = await Expense.find({ status: { $in: ['pending', 'approved'] } });
 
     const matches = [];

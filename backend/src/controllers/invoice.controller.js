@@ -1,10 +1,11 @@
 import invoiceService from '../services/invoice.service.js';
+import purchaseInvoiceService from '../services/purchaseInvoice.service.js';
 import pdfService from '../services/pdf.service.js';
 import logger from '../config/logger.js';
 import financialEventEmitter from '../services/financialEventEmitter.service.js';
 import financialIntegration from '../services/financialIntegration.service.js';
 
-// @desc    Create invoice
+// @desc    Create invoice (type=sales) or purchase bill (type=purchase)
 // @route   POST /api/v1/invoices
 // @access  Private (accountant, admin)
 export const createInvoice = async (req, res) => {
@@ -13,8 +14,11 @@ export const createInvoice = async (req, res) => {
     if (req.body.lines && !req.body.items) {
       req.body.items = req.body.lines;
     }
-    
-    const invoice = await invoiceService.createInvoice(req.body, req.user._id);
+
+    const isPurchase = req.body.type === 'purchase';
+    const invoice = isPurchase
+      ? await purchaseInvoiceService.createPurchaseBill(req.body, req.user._id)
+      : await invoiceService.createInvoice(req.body, req.user._id);
     
     // Emit immutable financial event
     await financialEventEmitter.emitInvoiceCreated(invoice, req.user._id);
@@ -35,6 +39,56 @@ export const createInvoice = async (req, res) => {
   }
 };
 
+// @desc    Post a purchase bill to the ledger (Dr purchases + input GST / Cr AP)
+// @route   POST /api/v1/invoices/:id/post
+// @access  Private (accountant, admin)
+export const postPurchaseBill = async (req, res) => {
+  try {
+    const result = await purchaseInvoiceService.postPurchaseBill(req.params.id, req.user._id);
+    res.json({
+      success: true,
+      data: {
+        invoice: result.invoice,
+        entryNumber: result.journalEntry.entryNumber,
+        alreadyPosted: result.alreadyPosted,
+      },
+    });
+  } catch (error) {
+    logger.error('Post purchase bill error:', error);
+    res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @desc    Accounts payable aging + upcoming payment schedule
+// @route   GET /api/v1/invoices/payables/aging
+// @access  Private
+export const getPayablesAging = async (req, res) => {
+  try {
+    const aging = await purchaseInvoiceService.getAgedPayables(req.query.asOf);
+    res.json({ success: true, data: aging });
+  } catch (error) {
+    logger.error('Get payables aging error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Bills due in the next N days
+// @route   GET /api/v1/invoices/payables/schedule
+// @access  Private
+export const getPayablesSchedule = async (req, res) => {
+  try {
+    const days = parseInt(req.query.days, 10) || 30;
+    const schedule = await purchaseInvoiceService.getPaymentSchedule(days);
+    res.json({ success: true, data: schedule });
+  } catch (error) {
+    logger.error('Get payables schedule error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // @desc    Get invoices
 // @route   GET /api/v1/invoices
 // @access  Private
@@ -48,6 +102,9 @@ export const getInvoices = async (req, res) => {
       search: req.query.search,
       customerEmail: req.query.customerEmail,
       customerGSTIN: req.query.customerGSTIN,
+      // 'purchase' returns bills only; anything else (including omitted)
+      // returns sales invoices only, preserving pre-existing behaviour.
+      type: req.query.type,
     };
     
     const pagination = {

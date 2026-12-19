@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import companyScope from '../utils/companyScope.js';
 
 const locationPingSchema = new mongoose.Schema({
   agentId: {
@@ -94,6 +95,16 @@ locationPingSchema.index({ agentId: 1, createdAt: -1 });
 locationPingSchema.index({ latitude: 1, longitude: 1 });
 locationPingSchema.index({ nearbyDealer: 1 });
 locationPingSchema.index({ createdAt: -1 });
+
+locationPingSchema.add({
+  companyId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Company',
+    default: null,
+    index: true,
+  },
+});
+locationPingSchema.plugin(companyScope);
 
 locationPingSchema.set('toJSON', { virtuals: true });
 

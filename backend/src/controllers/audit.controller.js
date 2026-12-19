@@ -1,7 +1,12 @@
 import auditService from '../services/audit.service.js';
 
-// authorize('admin') expands sub_admin into 'admin' for route access; these
-// endpoints return platform-wide, unscoped data, so check the RAW role here.
+// Audit endpoints are workspace-scoped via the companyScope plugin on
+// AuditEvent (entity trail, summary, export return only this tenant's
+// events). Only the chain *verification* is platform-global: the hash chain
+// spans all workspaces, so it runs workspace-less (audit.service).
+// `authorize('admin')` expands sub_admin into 'admin' for route access;
+// these handlers therefore also check the RAW role where super-admin
+// semantics are required.
 function requireSuperAdmin(req, res) {
   if (req.user?.role !== 'admin') {
     res.status(403).json({
@@ -51,7 +56,20 @@ class AuditController {
   async exportAuditTrail(req, res) {
     try {
       if (!requireSuperAdmin(req, res)) return;
-      const events = await auditService.exportAuditTrail(req.query);
+      // Whitelist filters: stray query params (cache-busters, format flags)
+      // must not leak into the Mongo filter — an unknown field would silently
+      // match nothing and empty the export.
+      const { startDate, endDate, category, eventType, entityType } = req.query;
+      const filters = {};
+      if (startDate || endDate) {
+        filters.createdAt = {};
+        if (startDate) filters.createdAt.$gte = new Date(startDate);
+        if (endDate) filters.createdAt.$lte = new Date(endDate);
+      }
+      if (category) filters.category = category;
+      if (eventType) filters.eventType = eventType;
+      if (entityType) filters.entityType = entityType;
+      const events = await auditService.exportAuditTrail(filters);
       res.json({ success: true, data: events });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });

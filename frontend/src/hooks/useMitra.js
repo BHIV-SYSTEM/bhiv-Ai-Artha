@@ -34,6 +34,7 @@ export const useMitra = () => {
         intent: data?.intent,
         entities: data?.entities,
         capability_used: data?.capability_used,
+        evidence: data?.evidence,
         role: data?.role,
         timestamp: new Date().toISOString(),
       };
@@ -106,6 +107,7 @@ export const useMitra = () => {
         id: Date.now(),
         role: 'assistant',
         content: data?.reply || 'No analysis available.',
+        evidence: data?.evidence,
         timestamp: new Date().toISOString(),
         statement_analysis: true,
       };

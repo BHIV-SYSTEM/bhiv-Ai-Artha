@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import companyScope from '../utils/companyScope.js';
 import { randomUUID } from 'crypto';
 
 const filingSourceSchema = new mongoose.Schema({
@@ -105,5 +106,15 @@ const complianceFilingSchema = new mongoose.Schema({
 complianceFilingSchema.index({ filingType: 1, 'period.year': 1, 'period.month': 1 });
 complianceFilingSchema.index({ gstin: 1, tan: 1 });
 complianceFilingSchema.index({ traceId: 1, submission_status: 1 });
+
+complianceFilingSchema.add({
+  companyId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Company',
+    default: null,
+    index: true,
+  },
+});
+complianceFilingSchema.plugin(companyScope);
 
 export default mongoose.model('ComplianceFiling', complianceFilingSchema);

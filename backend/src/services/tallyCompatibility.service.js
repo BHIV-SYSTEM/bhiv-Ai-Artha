@@ -158,6 +158,7 @@ class TallyCompatibilityService {
       const invoices = await Invoice.find({
         invoiceDate: { $gte: period.startDate, $lte: period.endDate },
         status: { $in: ['sent', 'paid', 'partial'] },
+        type: { $ne: 'purchase' },
       });
 
       const gstData = invoices.map(inv => ({

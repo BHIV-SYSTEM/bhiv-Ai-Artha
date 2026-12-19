@@ -29,6 +29,10 @@ export const getAgents = async (req, res) => {
 export const getAgentById = async (req, res) => {
   try {
     const agent = await salesAgentService.getAgentById(req.params.id);
+    // Scoped query: an agent outside this workspace (or missing) is a 404.
+    if (!agent) {
+      return res.status(404).json({ success: false, message: 'Agent not found' });
+    }
     res.json({ success: true, data: agent });
   } catch (error) {
     logger.error('Get agent error:', error);
@@ -39,6 +43,9 @@ export const getAgentById = async (req, res) => {
 export const updateAgent = async (req, res) => {
   try {
     const agent = await salesAgentService.updateAgent(req.params.id, req.body);
+    if (!agent) {
+      return res.status(404).json({ success: false, message: 'Agent not found' });
+    }
     res.json({ success: true, data: agent });
   } catch (error) {
     logger.error('Update agent error:', error);
@@ -48,7 +55,10 @@ export const updateAgent = async (req, res) => {
 
 export const deleteAgent = async (req, res) => {
   try {
-    await salesAgentService.deleteAgent(req.params.id);
+    const agent = await salesAgentService.deleteAgent(req.params.id);
+    if (!agent) {
+      return res.status(404).json({ success: false, message: 'Agent not found' });
+    }
     res.json({ success: true, message: 'Agent deactivated' });
   } catch (error) {
     logger.error('Delete agent error:', error);

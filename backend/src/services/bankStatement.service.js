@@ -181,6 +181,7 @@ class BankStatementService {
       if (transaction.type === 'credit' && !transaction.matched) {
         const invoice = await Invoice.findOne({
           status: { $in: ['sent', 'partial', 'overdue'] },
+          type: { $ne: 'purchase' },
           $expr: {
             $lte: [
               { $abs: { $subtract: [{ $toDouble: '$totalAmount' }, { $toDouble: transaction.credit }] } },
@@ -1261,6 +1262,7 @@ class BankStatementService {
       if (transaction.type === 'credit' && !transaction.matched) {
         const invoice = await Invoice.findOne({
           status: { $in: ['sent', 'partial', 'overdue'] },
+          type: { $ne: 'purchase' },
           $expr: {
             $lte: [
               { $abs: { $subtract: [{ $toDouble: '$totalAmount' }, { $toDouble: transaction.credit }] } },

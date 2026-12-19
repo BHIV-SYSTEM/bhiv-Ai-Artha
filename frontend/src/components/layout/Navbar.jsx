@@ -114,6 +114,7 @@ const ROUTE_META = [
   { match: '/reports/cash-flow', title: 'Cash Flow', eyebrow: 'Reports' },
   { match: '/reports/trial-balance', title: 'Trial Balance', eyebrow: 'Reports' },
   { match: '/reports/aged-receivables', title: 'Aged Receivables', eyebrow: 'Reports' },
+  { match: '/reports/aged-payables', title: 'Aged Payables', eyebrow: 'Reports' },
   { match: '/gst', title: 'GST', eyebrow: 'Compliance' },
   { match: '/tds', title: 'TDS', eyebrow: 'Compliance' },
   { match: '/signals', title: 'Signals', eyebrow: 'Compliance' },

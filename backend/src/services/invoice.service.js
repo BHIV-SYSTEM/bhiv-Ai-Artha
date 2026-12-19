@@ -84,6 +84,7 @@ class InvoiceService {
       search,
       customerEmail,
       customerGSTIN,
+      type,
     } = filters;
     
     const {
@@ -95,6 +96,11 @@ class InvoiceService {
     
     const query = {};
     const andClauses = [];
+
+    // Default preserves historical behaviour: show everything that is not a
+    // purchase invoice. Existing documents carry no `type` value at all, so a
+    // plain `type: 'sales'` filter would hide every one of them.
+    query.type = type === 'purchase' ? 'purchase' : { $ne: 'purchase' };
     
     if (status) {
       query.status = status;
@@ -118,6 +124,8 @@ class InvoiceService {
           { invoiceNumber: { $regex: safeSearch, $options: 'i' } },
           { customerName: { $regex: safeSearch, $options: 'i' } },
           { customerEmail: { $regex: safeSearch, $options: 'i' } },
+          { vendorName: { $regex: safeSearch, $options: 'i' } },
+          { billNumber: { $regex: safeSearch, $options: 'i' } },
         ],
       });
     }
@@ -224,64 +232,109 @@ class InvoiceService {
    */
   async recordPayment(invoiceId, paymentData, userId) {
     const { withTransaction } = await import('../config/database.js');
-    
+
+    // Invoice checks and account resolution happen BEFORE the transaction:
+    // `ledgerService.createJournalEntry` opens its own nested transaction on
+    // a different session, which cannot see accounts written inside this one.
+    const invoice = await Invoice.findById(invoiceId);
+
+    if (!invoice) {
+      throw new Error('Invoice not found');
+    }
+
+    if (invoice.status === 'cancelled') {
+      throw new Error('Cannot record payment for cancelled invoice');
+    }
+
+    const paymentAmount = new Decimal(paymentData.amount);
+    const amountDue = new Decimal(invoice.amountDue);
+
+    if (paymentAmount.greaterThan(amountDue)) {
+      throw new Error('Payment amount exceeds amount due');
+    }
+
+    const isPurchase = invoice.type === 'purchase';
+    const partyName = isPurchase
+      ? (invoice.vendorName || invoice.customerName)
+      : invoice.customerName;
+
+    // Get accounts — auto-create if missing
+    let cashAccount = await ChartOfAccounts.findOne({ code: '1010' });
+    let arAccount = await ChartOfAccounts.findOne({ code: '1100' });
+
+    if (!cashAccount) {
+      cashAccount = await ChartOfAccounts.create([{
+        code: '1010', name: 'Bank Account', type: 'Asset', subtype: 'Current Asset', normalBalance: 'debit',
+      }]);
+      cashAccount = cashAccount[0];
+    }
+    if (!arAccount) {
+      arAccount = await ChartOfAccounts.create([{
+        code: '1100', name: 'Accounts Receivable', type: 'Asset', subtype: 'Current Asset', normalBalance: 'debit',
+      }]);
+      arAccount = arAccount[0];
+    }
+
+    // A purchase bill settles accounts PAYABLE, not receivable: the cash
+    // outflow reduces what we owe the vendor instead of what a customer
+    // owes us. Sales invoices keep the original AR path untouched.
+    let counterAccount = arAccount;
+    if (isPurchase) {
+      counterAccount = await ChartOfAccounts.findOne({ code: '2000' });
+      if (!counterAccount) {
+        counterAccount = (await ChartOfAccounts.create([{
+          code: '2000', name: 'Accounts Payable', type: 'Liability', subtype: 'Current Liability', normalBalance: 'credit',
+        }]))[0];
+      }
+    }
+
     return await withTransaction(async (session) => {
-      const invoice = session ? await Invoice.findById(invoiceId).session(session) : await Invoice.findById(invoiceId);
-      
-      if (!invoice) {
-        throw new Error('Invoice not found');
-      }
-      
-      if (invoice.status === 'cancelled') {
-        throw new Error('Cannot record payment for cancelled invoice');
-      }
-      
-      const paymentAmount = new Decimal(paymentData.amount);
-      const amountDue = new Decimal(invoice.amountDue);
-      
-      if (paymentAmount.greaterThan(amountDue)) {
-        throw new Error('Payment amount exceeds amount due');
-      }
-      
-      // Get accounts — auto-create if missing
-      let cashAccount = await ChartOfAccounts.findOne({ code: '1010' }).session(session);
-      let arAccount = await ChartOfAccounts.findOne({ code: '1100' }).session(session);
-      
-      if (!cashAccount) {
-        cashAccount = await ChartOfAccounts.create([{
-          code: '1010', name: 'Bank Account', type: 'Asset', subtype: 'Current Asset', normalBalance: 'debit',
-        }], { session });
-        cashAccount = cashAccount[0];
-      }
-      if (!arAccount) {
-        arAccount = await ChartOfAccounts.create([{
-          code: '1100', name: 'Accounts Receivable', type: 'Asset', subtype: 'Current Asset', normalBalance: 'debit',
-        }], { session });
-        arAccount = arAccount[0];
-      }
-      
       // Create journal entry for payment
       const traceId = randomUUID();
       const journalEntry = await ledgerService.createJournalEntry(
         {
           date: paymentData.paymentDate || new Date(),
-          description: `Payment received for invoice ${invoice.invoiceNumber}`,
-          lines: [
-            {
-              account: cashAccount._id,
-              debit: paymentAmount.toString(),
-              credit: '0',
-              description: `Payment via ${paymentData.paymentMethod}`,
-            },
-            {
-              account: arAccount._id,
-              debit: '0',
-              credit: paymentAmount.toString(),
-              description: `Reduce AR for ${invoice.customerName}`,
-            },
-          ],
-          reference: invoice.invoiceNumber,
-          tags: ['invoice-payment', invoice.invoiceNumber],
+          description: isPurchase
+            ? `Payment made for bill ${invoice.invoiceNumber}`
+            : `Payment received for invoice ${invoice.invoiceNumber}`,
+          lines: isPurchase
+            ? [
+                {
+                  account: counterAccount._id,
+                  debit: paymentAmount.toString(),
+                  credit: '0',
+                  description: `Reduce AP for ${partyName}`,
+                },
+                {
+                  account: cashAccount._id,
+                  debit: '0',
+                  credit: paymentAmount.toString(),
+                  description: `Payment via ${paymentData.paymentMethod}`,
+                },
+              ]
+            : [
+                {
+                  account: cashAccount._id,
+                  debit: paymentAmount.toString(),
+                  credit: '0',
+                  description: `Payment via ${paymentData.paymentMethod}`,
+                },
+                {
+                  account: counterAccount._id,
+                  debit: '0',
+                  credit: paymentAmount.toString(),
+                  description: `Reduce AR for ${partyName}`,
+                },
+              ],
+          // The bill posting already claims `invoiceNumber` as its reference;
+          // a purchase payment must use a distinct one so the idempotency
+          // lookup in send/post can never mistake a payment for the bill.
+          reference: isPurchase
+            ? `${invoice.invoiceNumber}-PMT-${invoice.payments.length + 1}`
+            : invoice.invoiceNumber,
+          tags: isPurchase
+            ? ['bill-payment', invoice.invoiceNumber]
+            : ['invoice-payment', invoice.invoiceNumber],
           source: 'SYSTEM',
           trace_id: traceId,
           auditAction: 'INVOICE_PAYMENT_RECORDED',
@@ -368,7 +421,14 @@ class InvoiceService {
       if (!invoice) {
         throw new Error('Invoice not found');
       }
-      
+
+      // Purchase bills post through postPurchaseBill (Dr purchases / Cr AP).
+      // The sales path would credit revenue and debit AR, which is wrong for
+      // a supplier bill — refuse it here rather than mis-post.
+      if (invoice.type === 'purchase') {
+        throw new Error('Purchase bills must be posted via POST /invoices/:id/post');
+      }
+
       if (invoice.status !== 'draft') {
         throw new Error('Only draft invoices can be sent');
       }
@@ -826,6 +886,8 @@ class InvoiceService {
     }
 
     const match = {};
+    // Sales invoice stats only — purchase bills are AP, not revenue.
+    match.type = { $ne: 'purchase' };
     
     if (dateFrom || dateTo) {
       match.invoiceDate = {};

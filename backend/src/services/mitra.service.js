@@ -9,6 +9,7 @@ import BankStatement from '../models/BankStatement.js';
 import TDSEntry from '../models/TDSEntry.js';
 import auditService from './audit.service.js';
 import tantraService from './tantra.service.js';
+import mitraEvidence from './mitraEvidence.service.js';
 
 /**
  * Role-based capability map for MITRA.
@@ -513,6 +514,7 @@ class MitraService {
     const today = new Date();
     const overdue = await Invoice.find({
       status: { $in: ['sent', 'partial'] },
+      type: { $ne: 'purchase' },
       dueDate: { $lt: today },
     }).select('invoiceNumber customerName totalAmount amountPaid dueDate status').lean();
     const totalOutstanding = overdue.reduce((s, inv) => s + ((inv.totalAmount || 0) - (inv.amountPaid || 0)), 0);
@@ -545,7 +547,7 @@ class MitraService {
 
   async getAgedReceivables() {
     const today = new Date();
-    const invoices = await Invoice.find({ status: { $in: ['sent', 'partial'] } })
+    const invoices = await Invoice.find({ status: { $in: ['sent', 'partial'] }, type: { $ne: 'purchase' } })
       .select('invoiceNumber customerName totalAmount amountPaid dueDate invoiceDate').lean();
     const aged = invoices.map(inv => {
       const outstanding = (inv.totalAmount || 0) - (inv.amountPaid || 0);
@@ -662,6 +664,25 @@ class MitraService {
 
       const ctx = await this.gatherFinancialContext(userId, role);
 
+      // Mandate §3F: every answer carries source + period + freshness +
+      // calculation + supporting evidence, built from the real query results.
+      const evidence = capabilityResult?.success
+        ? mitraEvidence.buildCapability({
+            handler: intent.handler,
+            capability: intent.capability,
+            role,
+            data: capabilityResult.data,
+            traceId,
+          })
+        : mitraEvidence.buildContext({
+            ctx,
+            role,
+            traceId,
+            deniedCapability: capabilityResult
+              ? { capability: capabilityResult.capability, error: capabilityResult.error }
+              : null,
+          });
+
       const instruction = [
         'You are Mitra, the AI financial assistant for ARTHA — an India-compliant accounting platform.',
         'You have been given the user\'s real-time financial data from their ARTHA account.',
@@ -669,6 +690,7 @@ class MitraService {
         'If the data doesn\'t contain enough information to answer, say what specific data is missing.',
         'Always quote actual numbers from the data. Format currency in Indian Rupees (₹).',
         'Be concise and direct. Answer in the same language the user writes in.',
+        'For every figure you state, cite source, period and freshness from the [EVIDENCE] block — never invent a source, date or calculation.',
       ].join(' ');
 
       let enrichedMessage;
@@ -692,6 +714,13 @@ class MitraService {
       } else {
         enrichedMessage = [instruction, '', `[USER QUESTION] ${message}`].join('\n');
       }
+
+      enrichedMessage = [
+        enrichedMessage,
+        '',
+        '[EVIDENCE — cite source, period, freshness and calculation from this block for every figure you state]',
+        JSON.stringify(evidence, null, 2),
+      ].join('\n');
 
       const financialContext = {
         current_date: ctx.current_date,
@@ -735,6 +764,7 @@ class MitraService {
         task: data.result?.task,
         capability_used: intent?.capability || null,
         role,
+        evidence,
       };
     } catch (error) {
       if (error.response) {
@@ -760,11 +790,30 @@ class MitraService {
 
       const ctx = await this.gatherFinancialContext(userId, role);
 
+      // Mandate §3F evidence envelope (same contract as chat).
+      const evidence = capabilityResult?.success
+        ? mitraEvidence.buildCapability({
+            handler: intent.handler,
+            capability: intent.capability,
+            role,
+            data: capabilityResult.data,
+            traceId,
+          })
+        : mitraEvidence.buildContext({
+            ctx,
+            role,
+            traceId,
+            deniedCapability: capabilityResult
+              ? { capability: capabilityResult.capability, error: capabilityResult.error }
+              : null,
+          });
+
       const instruction = [
         'You are Mitra, the AI financial assistant for ARTHA — an India-compliant accounting platform.',
         'You have been given the user\'s real-time financial data from their ARTHA account.',
         'Provide a detailed financial analysis using ONLY the provided data. Never fabricate numbers.',
         'Format currency in Indian Rupees (₹). Use tables where helpful.',
+        'For every figure you state, cite source, period and freshness from the [EVIDENCE] block — never invent a source, date or calculation.',
       ].join(' ');
 
       let enrichedMessage;
@@ -780,6 +829,13 @@ class MitraService {
       } else {
         enrichedMessage = [instruction, '', `[ANALYSIS REQUEST] ${query}`].join('\n');
       }
+
+      enrichedMessage = [
+        enrichedMessage,
+        '',
+        '[EVIDENCE — cite source, period, freshness and calculation from this block for every figure you state]',
+        JSON.stringify(evidence, null, 2),
+      ].join('\n');
 
       const financialContext = {
         current_date: ctx.current_date,
@@ -817,6 +873,7 @@ class MitraService {
         trace_id: traceId,
         capability_used: intent?.capability || null,
         role,
+        evidence,
       };
     } catch (error) {
       if (error.response) {
@@ -834,10 +891,14 @@ class MitraService {
       const role = userRole || 'viewer';
       const ctx = await this.gatherFinancialContext(userId, role);
 
+      // Mandate §3F evidence envelope for the insights summary.
+      const evidence = mitraEvidence.buildContext({ ctx, role, traceId });
+
       const instruction = [
         'You are Mitra, the AI financial assistant for ARTHA — an India-compliant accounting platform.',
         'Provide a concise financial health summary using ONLY the provided data.',
         'Highlight key metrics, trends, and any areas of concern.',
+        'For every figure you state, cite source, period and freshness from the [EVIDENCE] block — never invent a source, date or calculation.',
       ].join(' ');
 
       const financialContext = {
@@ -855,7 +916,14 @@ class MitraService {
         statements: ctx.statements,
       };
 
-      const enrichedMessage = [instruction, '', '[INSIGHTS REQUEST] Provide a brief financial health summary based on the above data.'].join('\n');
+      const enrichedMessage = [
+        instruction,
+        '',
+        '[INSIGHTS REQUEST] Provide a brief financial health summary based on the above data.',
+        '',
+        '[EVIDENCE — cite source, period, freshness and calculation from this block for every figure you state]',
+        JSON.stringify(evidence, null, 2),
+      ].join('\n');
 
       const payload = this._buildPayload(enrichedMessage, userId, {
         insights_mode: true,
@@ -876,6 +944,7 @@ class MitraService {
         type: data.result?.type,
         trace_id: traceId,
         role,
+        evidence,
       };
     } catch (error) {
       if (error.response) {
@@ -909,10 +978,14 @@ class MitraService {
 
       const ctx = await this.gatherFinancialContext(userId, role);
 
+      // Mandate §3F evidence envelope: statement + financial context sources.
+      const evidence = mitraEvidence.buildStatement({ statement, ctx, role, traceId });
+
       const instruction = [
         'You are Mitra, the AI financial assistant for ARTHA — an India-compliant accounting platform.',
         'You have been given the user\'s financial data and a bank statement to analyze.',
         'Provide insights on the statement in context of their overall finances.',
+        'For every figure you state, cite source, period and freshness from the [EVIDENCE] block — never invent a source, date or calculation.',
       ].join(' ');
 
       const statementData = statement
@@ -940,7 +1013,14 @@ class MitraService {
         bank_statement: statementData,
       };
 
-      const enrichedMessage = [instruction, '', `[BANK STATEMENT ANALYSIS] ${message}`].join('\n');
+      const enrichedMessage = [
+        instruction,
+        '',
+        `[BANK STATEMENT ANALYSIS] ${message}`,
+        '',
+        '[EVIDENCE — cite source, period, freshness and calculation from this block for every figure you state]',
+        JSON.stringify(evidence, null, 2),
+      ].join('\n');
 
       const payload = this._buildPayload(enrichedMessage, userId, {
         statement_analysis: true,
@@ -963,6 +1043,7 @@ class MitraService {
         trace_id: traceId,
         statement_id: statementId,
         role,
+        evidence,
       };
     } catch (error) {
       if (error.response) {

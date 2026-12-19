@@ -22,9 +22,77 @@ const invoiceSchema = new mongoose.Schema({
   invoiceNumber: {
     type: String,
   },
+  /**
+   * 'sales' is the default and every historical document has no `type` value
+   * at all — such documents are treated as sales everywhere (queries use
+   * `type: { $ne: 'purchase' }` rather than `type: 'sales'` so nothing old is
+   * ever excluded). 'purchase' invoices are bills owed to a vendor (AP).
+   */
+  type: {
+    type: String,
+    enum: ['sales', 'purchase'],
+    default: 'sales',
+    index: true,
+  },
+  /**
+   * Optional project tag (Day 4, project costing). A tag only — amounts are
+   * never duplicated: project cost/revenue reports derive actuals from this
+   * document's linkage to posted journal entries.
+   */
+  projectId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Project',
+    default: null,
+    index: true,
+  },
+  /**
+   * Counterparty name. For sales invoices this is the customer; for purchase
+   * invoices it mirrors `vendorName`. Kept required so every existing
+   * validator, search, report and display path behaves exactly as before.
+   */
   customerName: {
     type: String,
     required: true,
+  },
+  // ── Purchase (accounts payable) fields ─────────────────────────────
+  // Only populated when type === 'purchase'; ignored for sales invoices.
+  vendorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Vendor',
+  },
+  vendorName: {
+    type: String,
+    trim: true,
+  },
+  vendorEmail: {
+    type: String,
+    lowercase: true,
+    trim: true,
+    default: '',
+  },
+  vendorAddress: {
+    type: mongoose.Schema.Types.Mixed,
+  },
+  vendorState: {
+    type: String,
+  },
+  vendorGSTIN: {
+    type: String,
+    match: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/,
+  },
+  // The supplier's own invoice number, kept separate from our invoiceNumber.
+  billNumber: {
+    type: String,
+    trim: true,
+  },
+  isReverseCharge: {
+    type: Boolean,
+    default: false,
+  },
+  // Expense/COGS account debited by the purchase posting (defaults to 5000).
+  expenseAccountId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ChartOfAccounts',
   },
   customerEmail: {
     type: String,

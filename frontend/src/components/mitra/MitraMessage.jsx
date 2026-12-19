@@ -44,6 +44,74 @@ const MitraMessage = ({ message }) => {
           </div>
         )}
 
+        {message.evidence && !isUser && (
+          <details className="mt-2 pt-2 border-t border-zinc-200 dark:border-zinc-700">
+            <summary className="cursor-pointer select-none text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              Evidence · {message.evidence.sources?.length ?? 0} source{(message.evidence.sources?.length ?? 0) === 1 ? '' : 's'}
+              {message.evidence.freshness?.asOf
+                ? ` · as of ${new Date(message.evidence.freshness.asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                : ''}
+            </summary>
+            <div className="mt-1.5 space-y-1.5 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+              {(message.evidence.sources?.length ?? 0) > 0 && (
+                <div>
+                  <span className="font-semibold text-zinc-600 dark:text-zinc-300">Source:</span>{' '}
+                  {message.evidence.sources.map((s, i) => (
+                    <span
+                      key={i}
+                      title={s.query}
+                      className="inline-block bg-zinc-200/70 dark:bg-zinc-700/70 rounded px-1.5 py-0.5 mr-1 mb-1 font-mono"
+                    >
+                      {s.collection}{typeof s.records === 'number' ? ` (${s.records})` : ''}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {message.evidence.period && (
+                <div>
+                  <span className="font-semibold text-zinc-600 dark:text-zinc-300">Period:</span>{' '}
+                  {message.evidence.period.basis}
+                  {message.evidence.period.from && (
+                    <>
+                      {' · '}
+                      {new Date(message.evidence.period.from).toLocaleDateString()} –{' '}
+                      {new Date(message.evidence.period.to).toLocaleDateString()}
+                    </>
+                  )}
+                </div>
+              )}
+              {message.evidence.freshness?.dataAsOf && (
+                <div>
+                  <span className="font-semibold text-zinc-600 dark:text-zinc-300">Data as of:</span>{' '}
+                  {new Date(message.evidence.freshness.dataAsOf).toLocaleString()}
+                </div>
+              )}
+              {(message.evidence.calculation?.length ?? 0) > 0 && (
+                <div>
+                  <span className="font-semibold text-zinc-600 dark:text-zinc-300">Calculation:</span>
+                  <ul className="list-disc pl-4 mt-0.5 space-y-0.5">
+                    {message.evidence.calculation.map((c, i) => (
+                      <li key={i}>{c}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {(message.evidence.records?.length ?? 0) > 0 && (
+                <div>
+                  <span className="font-semibold text-zinc-600 dark:text-zinc-300">Records:</span>{' '}
+                  {message.evidence.records.slice(0, 6).join(', ')}
+                  {message.evidence.records.length > 6 ? ` +${message.evidence.records.length - 6} more` : ''}
+                </div>
+              )}
+              {message.evidence.permissionDenied && (
+                <div className="text-amber-600 dark:text-amber-400">
+                  Capability denied: {message.evidence.permissionDenied.error}
+                </div>
+              )}
+            </div>
+          </details>
+        )}
+
         {message.entities && Object.keys(message.entities).length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
             {Object.entries(message.entities).map(([key, value]) => (

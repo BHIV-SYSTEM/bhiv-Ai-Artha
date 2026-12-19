@@ -29,9 +29,11 @@ class GSTFilingService {
 
       logger.info(`Generating GSTR-1 packet for ${period}`);
 
+      // GSTR-1 is outward supplies: sales invoices only.
       const invoices = await Invoice.find({
         invoiceDate: { $gte: startDate, $lte: endDate },
         status: { $in: ['sent', 'partial', 'paid'] },
+        type: { $ne: 'purchase' },
       }).lean();
 
       const supplies = {
@@ -194,9 +196,18 @@ class GSTFilingService {
         status: 'recorded',
       }).lean();
 
+      // Outward supplies: sales invoices only. Purchase bills are inward
+      // supplies and are loaded separately below.
       const invoices = await Invoice.find({
         invoiceDate: { $gte: startDate, $lte: endDate },
         status: { $in: ['sent', 'partial', 'paid'] },
+        type: { $ne: 'purchase' },
+      }).lean();
+
+      const purchaseBills = await Invoice.find({
+        invoiceDate: { $gte: startDate, $lte: endDate },
+        status: { $in: ['sent', 'partial', 'paid'] },
+        type: 'purchase',
       }).lean();
 
       let outwardTaxable = new Decimal(0);
@@ -255,6 +266,23 @@ class GSTFilingService {
         }
       }
 
+      // Purchase bills carry their input tax already computed — add it to
+      // inward supplies alongside expenses (which use gstRate on the fly).
+      for (const bill of purchaseBills) {
+        const breakdown = bill.gstBreakdown || {};
+        const cgst = new Decimal(breakdown.cgst || 0);
+        const sgst = new Decimal(breakdown.sgst || 0);
+        const igst = new Decimal(breakdown.igst || 0);
+        if (bill.isReverseCharge) continue; // no ITC until liability is paid
+        const taxableAmount = bill.subtotal
+          ? new Decimal(bill.subtotal)
+          : new Decimal(bill.totalAmount || 0).minus(cgst.plus(sgst).plus(igst));
+        inwardTaxable = inwardTaxable.plus(taxableAmount);
+        inwardCGST = inwardCGST.plus(cgst);
+        inwardSGST = inwardSGST.plus(sgst);
+        inwardIGST = inwardIGST.plus(igst);
+      }
+
       const netCGST = outwardCGST.minus(inwardCGST);
       const netSGST = outwardSGST.minus(inwardSGST);
       const netIGST = outwardIGST.minus(inwardIGST);
@@ -275,6 +303,7 @@ class GSTFilingService {
         },
         inwardSupplies: {
           totalExpenses: expenses.length,
+          totalPurchaseBills: purchaseBills.length,
           taxableValue: inwardTaxable.toString(),
           cgst: inwardCGST.toString(),
           sgst: inwardSGST.toString(),
@@ -381,10 +410,11 @@ class GSTFilingService {
       const startDate = new Date(`${year}-${month}-01`);
       const endDate = new Date(year, parseInt(month), 0);
 
-      // Get invoices for the period
+      // Get invoices for the period (output GST comes from sales invoices)
       const invoices = await Invoice.find({
         invoiceDate: { $gte: startDate, $lte: endDate },
         status: { $in: ['sent', 'partial', 'paid'] },
+        type: { $ne: 'purchase' },
       }).lean();
 
       // Get expenses for the period
@@ -451,6 +481,7 @@ class GSTFilingService {
         const monthInvoices = await Invoice.find({
           invoiceDate: { $gte: trendDate, $lte: trendEndDate },
           status: { $in: ['sent', 'partial', 'paid'] },
+          type: { $ne: 'purchase' },
         }).lean();
 
         const monthExpenses = await Expense.find({

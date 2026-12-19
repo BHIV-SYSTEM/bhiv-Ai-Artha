@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import './Counter.js';
 import Decimal from 'decimal.js';
 import { randomUUID } from 'crypto';
-import { getScope } from '../utils/companyScope.js';
+import companyScope, { runWithScope } from '../utils/companyScope.js';
 
 const validateDecimal = {
   validator: function(v) {
@@ -161,14 +161,24 @@ paymentSchema.index({ reconciled: 1 });
 paymentSchema.pre('save', async function(next) {
   if (this.isNew && !this.paymentReference) {
     const Counter = mongoose.model('Counter');
+    const PaymentModel = mongoose.model('Payment');
     const date = new Date();
     const dateStr = date.toISOString().slice(0, 10).replace(/-/g, '');
-    const scope = getScope();
-    const wsKey = scope && scope.workspace ? String(scope.workspace) : null;
-    const seq = wsKey
-      ? await Counter.getNextSequence('payment', { ws: wsKey, date: dateStr }, { date: dateStr })
-      : await Counter.getNextSequence('payment', { date: dateStr });
-    this.paymentReference = `PAYREF-${dateStr}-${String(seq).padStart(4, '0')}`;
+    // paymentReference carries a GLOBAL unique index (paymentReference_1), so
+    // the daily sequence must be counted globally: a per-workspace counter
+    // mints PAYREF-<date>-0001 in every tenant and violates the index as soon
+    // as two workspaces pay on the same day. Skip any reference already
+    // minted (e.g. by the old per-workspace counters) — the existence check
+    // must run workspace-less because the index is global.
+    let ref;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const seq = await Counter.getNextSequence('payment', { date: dateStr });
+      ref = `PAYREF-${dateStr}-${String(seq).padStart(4, '0')}`;
+      const clash = await runWithScope({ workspace: null },
+        async () => await PaymentModel.exists({ paymentReference: ref }));
+      if (!clash) break;
+    }
+    this.paymentReference = ref;
   }
   next();
 });
@@ -187,5 +197,15 @@ paymentSchema.methods.markFailed = function(reason) {
     this.nextRetryAt = new Date(Date.now() + delay);
   }
 };
+
+paymentSchema.add({
+  companyId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Company',
+    default: null,
+    index: true,
+  },
+});
+paymentSchema.plugin(companyScope);
 
 export default mongoose.model('Payment', paymentSchema);

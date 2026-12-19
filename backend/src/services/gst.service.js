@@ -48,9 +48,10 @@ class GSTService {
       const startDate = new Date(year, month - 1, 1);
       const endDate = new Date(year, month, 0, 23, 59, 59);
       
-      // Get all sent invoices for the period
+      // Get all sent invoices for the period (outward supplies — sales only)
       const invoices = await Invoice.find({
         status: { $in: ['sent', 'partial', 'paid'] },
+        type: { $ne: 'purchase' },
         invoiceDate: { $gte: startDate, $lte: endDate },
       }).sort({ invoiceDate: 1 });
       

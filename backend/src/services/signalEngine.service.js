@@ -433,6 +433,7 @@ class SignalEngineService {
     const today = new Date();
     const overdue = await Invoice.find({
       status: { $in: ['sent', 'partial', 'overdue'] },
+      type: { $ne: 'purchase' },
       dueDate: { $lt: today },
     }).select('invoiceNumber customerName dueDate totalAmount amountPaid');
 

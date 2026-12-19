@@ -116,6 +116,16 @@ const expenseSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'JournalEntry',
   },
+  /**
+   * Optional project tag (Day 4, project costing). A tag only — actual cost
+   * still comes from this expense's own amount and ledger linkage.
+   */
+  projectId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Project',
+    default: null,
+    index: true,
+  },
   submittedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',

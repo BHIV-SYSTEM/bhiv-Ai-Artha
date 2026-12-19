@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import companyScope from '../utils/companyScope.js';
 
 const visitSchema = new mongoose.Schema({
   agentId: {
@@ -118,5 +119,15 @@ visitSchema.pre('save', function (next) {
   }
   next();
 });
+
+visitSchema.add({
+  companyId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Company',
+    default: null,
+    index: true,
+  },
+});
+visitSchema.plugin(companyScope);
 
 export default mongoose.model('Visit', visitSchema);

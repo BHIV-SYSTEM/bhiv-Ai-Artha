@@ -12,6 +12,9 @@ import {
   cancelInvoice,
   getInvoiceStats,
   downloadInvoicePDF,
+  postPurchaseBill,
+  getPayablesAging,
+  getPayablesSchedule,
 } from '../controllers/invoice.controller.js';
 import { protect, authorize } from '../middleware/auth.js';
 import { validate, auditLogger } from '../middleware/security.js';
@@ -21,12 +24,33 @@ const router = express.Router();
 
 // Validation rules with support for both items and lines
 const invoiceValidation = [
-  body('customerName').trim().notEmpty().withMessage('Customer name is required'),
-  body('customerEmail').isEmail().withMessage('Valid email required'),
-  body('invoiceDate').custom(value => {
+  body('customerName').custom((value, { req }) => {
+    // Purchase bills carry vendorName instead; the service enforces that.
+    if (req.body.type === 'purchase') {
+      if (value || req.body.vendorName) return true;
+      return Promise.reject(new Error('Vendor name is required for a purchase bill'));
+    }
+    return String(value || '').trim().length > 0
+      || Promise.reject(new Error('Customer name is required'));
+  }),
+  body('customerEmail').custom((value, { req }) => {
+    // Purchase bills are addressed to a vendor, so the customer email rule
+    // does not apply; when one is supplied it must still be a valid address.
+    if (req.body.type === 'purchase') {
+      if (!value) return true;
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value))
+        || Promise.reject(new Error('Valid email required'));
+    }
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || ''))
+      || Promise.reject(new Error('Valid email required'));
+  }),
+  body('invoiceDate').custom((value, { req }) => {
+    // Purchase bills default their dates server-side.
+    if (req.body.type === 'purchase' && !value) return true;
     return !isNaN(Date.parse(value));
   }).withMessage('Valid invoice date required'),
-  body('dueDate').custom(value => {
+  body('dueDate').custom((value, { req }) => {
+    if (req.body.type === 'purchase' && !value) return true;
     return !isNaN(Date.parse(value));
   }).withMessage('Valid due date required'),
   body().custom((value, { req }) => {
@@ -52,6 +76,11 @@ router.use(protect);
 
 // Routes
 router.route('/stats').get(cacheMiddleware(900), getInvoiceStats);
+
+// Accounts payable views — literal paths, registered before /:id so
+// 'payables' can never be captured as an invoice id.
+router.route('/payables/aging').get(cacheMiddleware(300), getPayablesAging);
+router.route('/payables/schedule').get(cacheMiddleware(300), getPayablesSchedule);
 
 router.route('/shared').get(getSharedInvoices);
 router.route('/:id/shared').get(getSharedInvoice);
@@ -83,6 +112,15 @@ router
     authorize('accountant', 'admin'),
     auditLogger('invoice.sent', 'Invoice'),
     sendInvoice
+  );
+
+// Purchase bills post to the ledger (sales invoices use /send instead).
+router
+  .route('/:id/post')
+  .post(
+    authorize('accountant', 'admin'),
+    auditLogger('purchase_bill.posted', 'Invoice'),
+    postPurchaseBill
   );
 
 router

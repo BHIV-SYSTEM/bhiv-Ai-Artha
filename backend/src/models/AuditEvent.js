@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import crypto from 'crypto';
 import { randomUUID } from 'crypto';
+import companyScope from '../utils/companyScope.js';
 
 const auditEventSchema = new mongoose.Schema({
   eventId: {
@@ -18,6 +19,7 @@ const auditEventSchema = new mongoose.Schema({
       'RECONCILIATION', 'SETU_DISPATCH', 'SYSTEM_EVENT', 'LOGIN', 'LOGOUT',
       // Financial / compliance / assistant event types sent by domain services
       'INVOICE_CREATED', 'INVOICE_SENT', 'INVOICE_PAYMENT_RECORDED', 'INVOICE_CANCELLED',
+      'PURCHASE_BILL_CREATED', 'PURCHASE_BILL_POSTED',
       'EXPENSE_CREATED', 'EXPENSE_APPROVED', 'EXPENSE_RECORDED',
       'JOURNAL_ENTRY_CREATED', 'JOURNAL_ENTRY_VALIDATED', 'JOURNAL_ENTRY_POSTED',
       'GSTR1_GENERATED', 'GSTR3B_GENERATED', 'GSTR1_FILING_GENERATED', 'GSTR3B_FILING_GENERATED',
@@ -161,5 +163,15 @@ auditEventSchema.statics.generateEventId = function() {
   const uuid = randomUUID().slice(0, 8);
   return `AUD-${date}-${uuid}`;
 };
+
+auditEventSchema.add({
+  companyId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Company',
+    default: null,
+    index: true,
+  },
+});
+auditEventSchema.plugin(companyScope);
 
 export default mongoose.model('AuditEvent', auditEventSchema);
