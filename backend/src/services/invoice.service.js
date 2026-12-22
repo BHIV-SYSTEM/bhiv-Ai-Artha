@@ -326,12 +326,11 @@ class InvoiceService {
                   description: `Reduce AR for ${partyName}`,
                 },
               ],
-          // The bill posting already claims `invoiceNumber` as its reference;
-          // a purchase payment must use a distinct one so the idempotency
-          // lookup in send/post can never mistake a payment for the bill.
-          reference: isPurchase
-            ? `${invoice.invoiceNumber}-PMT-${invoice.payments.length + 1}`
-            : invoice.invoiceNumber,
+          // The bill/sales posting already claims `invoiceNumber` as its
+          // reference; a payment must use a distinct one so the idempotency
+          // lookup in send/post can never mistake a payment for the bill —
+          // and a pay-then-send sequence still posts the real AR entry.
+          reference: `${invoice.invoiceNumber}-PMT-${invoice.payments.length + 1}`,
           tags: isPurchase
             ? ['bill-payment', invoice.invoiceNumber]
             : ['invoice-payment', invoice.invoiceNumber],

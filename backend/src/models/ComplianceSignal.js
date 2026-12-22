@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { randomUUID } from 'crypto';
+import companyScope from '../utils/companyScope.js';
 
 const complianceSignalSchema = new mongoose.Schema({
   signal_id: {
@@ -7,6 +8,17 @@ const complianceSignalSchema = new mongoose.Schema({
     unique: true,
     default: () => `SIG-${randomUUID()}`,
     immutable: true,
+    index: true,
+  },
+  // Workspace that owns this signal. Signal contexts carry tenant business
+  // data (invoice numbers, customer names, amounts), so signals are scoped
+  // exactly like every other business document: a tenant only ever sees its
+  // own alerts. Signals emitted outside a request scope (background jobs)
+  // keep companyId null and are visible only to unscoped/platform readers.
+  companyId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Company',
+    default: null,
     index: true,
   },
   trace_id: {
@@ -96,5 +108,8 @@ const complianceSignalSchema = new mongoose.Schema({
 complianceSignalSchema.index({ type: 1, severity: 1, created_at: -1 });
 complianceSignalSchema.index({ next_retry_at: 1 });
 complianceSignalSchema.index({ setu_reference: 1 });
+
+// Workspace scoping: stamp on write, force filter on read (see companyScope).
+complianceSignalSchema.plugin(companyScope);
 
 export default mongoose.model('ComplianceSignal', complianceSignalSchema);

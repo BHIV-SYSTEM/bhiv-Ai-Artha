@@ -20,6 +20,9 @@ import {
   getExpenseBreakdown,
   getBankTransactionTimeline,
   getCashFlowForecast,
+  getProfitability,
+  getRiskIndicators,
+  postScenarioModel,
 } from '../controllers/reports.controller.js';
 import { protect, authorize } from '../middleware/auth.js';
 
@@ -47,5 +50,10 @@ router.route('/kpis').get(authorize('admin', 'accountant', 'viewer'), getKPIs);
 router.route('/revenue-expenses-chart').get(authorize('admin', 'accountant', 'viewer'), getRevenueExpensesChart);
 router.route('/expense-breakdown').get(authorize('admin', 'accountant', 'viewer'), getExpenseBreakdown);
 router.route('/bank-transaction-timeline').get(authorize('admin', 'accountant', 'viewer'), getBankTransactionTimeline);
+
+// Tier 2 — FP&A analytics (Day 5)
+router.route('/profitability').get(authorize('admin', 'accountant', 'viewer'), getProfitability);
+router.route('/risk-indicators').get(authorize('admin', 'accountant', 'viewer'), getRiskIndicators);
+router.route('/scenario-model').post(authorize('admin', 'accountant'), postScenarioModel);
 
 export default router;

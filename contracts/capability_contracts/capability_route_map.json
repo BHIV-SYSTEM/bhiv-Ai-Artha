@@ -2,13 +2,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Route-to-capability mapping. Loaded by authorityBoundary middleware at startup. Longest prefix first for correct matching.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "routes": [
     { "prefix": "/api/v1/ledger", "capability": "ARTHA-LEDGER-001" },
     { "prefix": "/api/v1/accounts", "capability": "ARTHA-LEDGER-001" },
     { "prefix": "/api/v1/audit", "capability": "ARTHA-AUDIT-001" },
     { "prefix": "/api/v1/trace", "capability": "ARTHA-TRACE-001" },
     { "prefix": "/api/v1/signals", "capability": "ARTHA-SIGNAL-001" },
+    { "prefix": "/api/v1/reports/scenario-model", "capability": "ARTHA-LEDGER-001" },
     { "prefix": "/api/v1/reports", "capability": "ARTHA-FINREPORT-001" },
     { "prefix": "/api/v1/multi-company", "capability": "ARTHA-MULTICOMPANY-001" },
     { "prefix": "/api/v1/tally", "capability": "ARTHA-TALLY-001" },

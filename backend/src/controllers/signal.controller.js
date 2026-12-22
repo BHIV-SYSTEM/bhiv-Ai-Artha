@@ -439,6 +439,14 @@ export const dispatchSignal = async (req, res) => {
 // @access  Private (admin)
 export const cleanupDuplicateSignals = async (req, res) => {
   try {
+    // A platform admin (no companyId → personal workspace) maintains signals
+    // across all tenants; a tenant admin's cleanup stays inside their own
+    // workspace so one tenant can never delete another's alerts.
+    if (!req.user?.companyId) {
+      const { allowCrossCompany } = await import('../utils/companyScope.js');
+      allowCrossCompany();
+    }
+
     // Find duplicates: group by type, keep only the newest
     const duplicates = await ComplianceSignal.aggregate([
       {

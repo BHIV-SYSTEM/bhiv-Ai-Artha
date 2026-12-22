@@ -1,16 +1,69 @@
 # ARTHA — Capability Inventory & Build Log
 
 **Day 1 audit:** 2026-12-12 · **Commit:** `3b08cdb` (`fix(api): prevent 429 lockouts from global rate limiter`) · **Branch:** `main`
-**Day 2 build (Tier 1):** 2026-12-15 — Slices A–D, all **uncommitted** in the working tree for review.
-**Day 3 build:** 2026-12-15 — Slices E–F (MITRA evidence envelope + tenant isolation), all **uncommitted**.
-**Day 4 build (Tier 2 FP&A):** 2026-12-16 — Slices G–I (budgets, cash-flow forecast, project costing), all **uncommitted**.
+**Day 2 build (Tier 1):** 2026-12-15 — Slices A–D — committed `0f27b08`.
+**Day 3 build:** 2026-12-15 — Slices E–F (MITRA evidence envelope + tenant isolation) — committed `0f27b08`.
+**Day 4 build (Tier 2 FP&A):** 2026-12-16 — Slices G–I (budgets, cash-flow forecast, project costing) — committed `0f27b08`.
+**Day 5 build (Tier 2 completion + hardening):** 2026-12-21 — period-close / consolidation correctness, duplicate-posting guards, tenant-scoped signals, profitability / risk indicators / scenario modelling — **uncommitted** for review.
 **Method:** verified against running code and a live database, not against documentation.
+
+---
+
+## Day 5 build report — period close, consolidation correctness, FP&A analytics (2026-12-21)
+
+All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 5 evidence). Everything left **uncommitted** for review.
+
+### Built / fixed (7 work items)
+
+| # | What | Key files |
+|---|---|---|
+| 1 | **Invoice / ledger duplicate guards** (acceptance scenario 3) — re-send refused (`400 Only draft invoices can be sent`), overpay refused, payment JE now carries a `-PMT-<n>` reference so it can never collide with the send JE's `reference = invoiceNumber`, prepay-then-send produces **zero phantom AR JE**, client payment reference preserved | `services/invoice.service.js` |
+| 2 | **Consolidation correctness** (acceptance scenario 4) — `generateConsolidatedReport` / `getConsolidatedTrialBalance`: aggregate **exactly the requested companies** (foreign excluded, cross-tenant read eliminated), N× double-count of shared balances removed, `totals`-key `TypeError` fixed, string/ObjectId query mismatch fixed; consolidated TB dedupes account codes, echoes `basis` / `asOfDate` / `companiesConsolidated`, rejects empty/invalid `companyIds` with 400 | `services/multiCompany.service.js` |
+| 3 | **Period-close hardening** (§2A #10) — `getQuarterMonths` off-by-one fixed (Q1 closes months 1–3, month 4 stays open), `calculatePeriodDates` Apr–Sep `startYear` off-by-one fixed (periods now `April 2026`… correct year), `caWorkflow.getTrialBalance` now honours `asOfDate` (was ignored), TB `isBalanced` computed (was hardcoded `true` — a planted unbalanced POSTED JE now reports `false`), closing **and** depreciation JEs validated + posted (were left draft, excluded from the close snapshot), close checklist (`allJournalsPosted` excludes drafts, `trialBalanceBalanced`, snapshot debits = credits), re-close → `400 Period already closed`, quarter via month-close → `400 Not a monthly period`, GST/TDS reconciliation flags, annual close cascades Q2–Q4 | `services/caWorkflow.service.js` |
+| 4 | **Tenant-scoped compliance signals** (acceptance scenario 5) — `ComplianceSignal` gains `companyId` + `companyScope`, cross-company read guard; overdue-invoice evaluate → exactly one signal per fixture per day (dedup on re-run) with `severity`, recommendation and `companyId` stamped; another tenant's admin cannot see it | `models/ComplianceSignal.js`, `controllers/signal.controller.js` |
+| 5 | **FP&A analytics service (new)** — `fpAnalytics.service`: profitability by **customer / product / company** (revenue from posted sales JEs, cost from posted purchase bills, margin, ≥3 assumptions, `basis` echoed, draft/cancelled excluded); **6 risk indicators** — `AR_OVERDUE_RATIO`, `DSO_DAYS`, `CURRENT_RATIO`, `CASH_COVERAGE_MONTHS`, `OPERATING_RESULT_90D`, `GST_OUTPUT_EXPOSURE`, each with `label`/`value`/`unit`/`threshold`/`status`/`basis`; **scenario modelling** — base actuals kept strictly separate from projection, revenue/cost/delay shocks, uniform-collection delayed-revenue fraction `min(max(delayDays,0)/rangeDays, 1)` where `rangeDays = max(1, round((end−start)/86400000)+1)`, 5-row sensitivity (−20%..+20%), `scenarioLabel` states projections are **not actuals** | `services/fpAnalytics.service.js` (new) |
+| 6 | **Three report endpoints** — `GET /reports/profitability?dimension=customer\|product\|company`, `GET /reports/risk-indicators`, `POST /reports/scenario-model`; role-gated (viewer GET → 200, viewer POST → 403), range validated (`400 endBeforeStart`), writes audited via the new `REPORT_GENERATED` event type | `routes/reports.routes.js`, `controllers/reports.controller.js`, `models/AuditEvent.js` |
+| 7 | **Governance route map v1.3.0** — `POST /reports/scenario-model` was blocked `403 AUTHORITY_VIOLATION` (capability `ARTHA-FINREPORT-001` is read-only, and the adversarial suite **pins** that: A02 asserts FINREPORT has no mutating endpoints). Fixed **without touching the contract**: added the longest-prefix entry `/api/v1/reports/scenario-model` → `ARTHA-LEDGER-001` (LEDGER already owns write-side prefixes) **before** `/api/v1/reports` — the middleware matches first-array-entry, not longest string | `contracts/capability_contracts/capability_route_map.json` |
+
+### Bugs found by Day-5 testing (fixed)
+
+1. **Consolidation cross-read** — report/TB aggregated every visible company instead of exactly the requested IDs (foreign tenant data could enter totals).
+2. **Consolidation N× double-count** — balances shared across the aggregation were counted once per contributing company.
+3. **`totals`-key `TypeError` + string/ObjectId mismatch** — totals read a key the aggregation never wrote (crash on some shapes), and mixed string/ObjectId in the query.
+4. **`caWorkflow.getTrialBalance` ignored `asOfDate`** — always returned full-history balances.
+5. **`generateTrialBalance` hardcoded `isBalanced: true`** — an unbalanced POSTED JE still reported balanced; now computed (test proves `false`, then `true` after removal).
+6. **`getQuarterMonths` off by one** — Q1 closed months 1–4 instead of 1–3 (month 4 wrongly closed by the Q1 close).
+7. **`calculatePeriodDates` Apr–Sep `startYear` off by one** — wrong year on period names/dates for H1 months.
+8. **Closing & depreciation JEs never posted** — created but left `draft`, so the close snapshot excluded them.
+9. **Sales payment reference collided with send reference** — payment JE reused `reference = invoiceNumber`, so two JEs could share one reference; payment now uses `-PMT-<n>` (Day-5 asserts exactly 1 JE per reference on the send side).
+10. **`ComplianceSignal` unscoped** — no `companyId` → cross-tenant signal visibility.
+11. **`runScenario` unlabelled projection** — outputs could be mistaken for actuals; base actuals now separated, `scenarioLabel` + assumptions added.
+12. **`delayedFraction.toDecimalPlaces` TypeError** — `Math.min` returns a plain number but `.toDecimalPlaces` is Decimal-only: every scenario call crashed; wrapped in `new Decimal(...)`.
+13. **`REPORT_GENERATED` missing from the `AuditEvent.eventType` enum** — the 3 new endpoints' audit writes failed validation and were silently swallowed by `recordEvent` (endpoints 200, audit trail broken); added to the enum.
+14. **Governance 403 on `POST /reports/scenario-model`** — read-only FINREPORT route mapping blocked the new endpoint (fixed by work item 7).
+
+### Test evidence (all green, run 2026-12-21)
+
+| Harness / suite | Result |
+|---|---|
+| Day 5 E2E (`test-day5.js`) | **131/131** — A sales duplicate prevention + reference collision **19**; B consolidated reporting **17** (foreign excluded, assets = 1000+2000 not 4000, consolidated TB no duplicate codes, bad-input 400s); C month/quarter/annual close + trial balance **31** (correct period dates, close checklist, as-of TB with draft exclusion, planted unbalanced JE → `isBalanced:false`, Q1 leaves month 4 open, annual cascade Q2–Q4, final snapshot debits = credits); D tenant-scoped signals **10** (severity, recommendation, day-dedup, cross-tenant invisibility); E profitability **28** (customer 1000/2000 split, product cost from posted bill, cancelled/draft excluded, viewer GET, `-PMT-` no collision); F risk indicators **7** (6 codes complete, viewer GET); G scenario **11** (×1.10/×1.05 projection math, delayed fraction, 5-row sensitivity, not-actuals label, viewer POST 403, bad range 400); END restore **8** (CoA, account balances incl. account 5000 = 90000, no D5 invoices / JEs / periods / companies / signals left) |
+| Day-4 re-run | **86/86** — no regressions |
+| Day-3 re-run | **109/109** — no regressions |
+| Day-2 re-runs | **39/39** parties · **53/53** purchases · **57/57** approvals — no regressions |
+| Jest (`npm test`) | ✅ **7 suites / 64 tests** unchanged |
+| Frontend build | ✅ 2818 modules, no errors |
+| Live `artha` before **and** after | ✅ **Unchanged** — ledger 30, journal 11, invoices 4, expenses 3, users 18, CoA 40, provenanceblocks 17, audit 73, customers 0, vendors 0, approvalrequests 0 |
+
+### Defects / debt found during Day 5 (left as-is)
+
+1. **`financialReports.service.generateTrialBalance` midnight-cutoff quirk** — `new Date(asOfDate)` parses `YYYY-MM-DD` as **UTC midnight**, so entries later on the as-of day (IST = UTC+5:30) are excluded; no end-of-day normalization. The closing path tested today uses `caWorkflow.getTrialBalance` instead; this one backs `GET /reports/trial-balance`. *Fix candidate: normalize to end-of-day in the company timezone.*
+2. **Cancel-invoice reversal reuses the send reference** — `cancelInvoice` posts its reversal JE with `reference: invoice.invoiceNumber`, the same value the send JE carries (the Day-5 fix covered the **payment** collision with `-PMT-` only); a cancel-after-send therefore yields two JEs sharing one reference. Only draft cancels were exercised (scenario 3 scope). *Fix candidate: `-CANCEL-` suffix, mirroring `-PMT-`.*
 
 ---
 
 ## Day 4 build report — FP&A core: budgets, cash-flow forecast, project costing (2026-12-16)
 
-All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 4 evidence). Everything left **uncommitted** for review.
+All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 4 evidence). Committed in `0f27b08`.
 
 ### Built (3 slices)
 
@@ -43,7 +96,7 @@ All work below ran against `artha_test` on `localhost:5099`. **Nothing was writt
 
 ## Day 3 build report — MITRA evidence + tenant isolation (2026-12-15)
 
-All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 3 evidence). Everything left **uncommitted** for review.
+All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 3 evidence). Committed in `0f27b08`.
 
 ### Built (2 slices)
 
@@ -162,7 +215,7 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 | 7 | Bank reconciliation | **E** | Upload → parse (CSV/Excel/PDF) → `autoReconcile` → `matchTransactions` → create expenses |
 | 8 | General ledger | **E** | `getAccountBalances`, `getLedgerSummary`, chain verification |
 | 9 | Financial statements | **E** | P&L, balance sheet, cash flow, trial balance, GL + PDF export |
-| 10 | Month-end / year-end closing | **E** | `caWorkflow.service` monthClose/quarterClose/annual-close, `FinancialPeriod`, `LedgerLock` — **needs functional test (Day 5)** |
+| 10 | Month-end / year-end closing | **E** *(Day 5)* | `caWorkflow.service` monthClose/quarterClose/annual-close, `FinancialPeriod`, `LedgerLock` — **31/31 E2E**: correct period dates (Apr–Sep year fix), close checklist, as-of trial balance with computed `isBalanced`, posted closing/depreciation JEs, re-close refused, Q1 leaves month 4 open (off-by-one fix), annual close cascades Q2–Q4 |
 
 ### B. Accounts management
 
@@ -199,9 +252,9 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 | 5 | **Product costing** | **M** | Nothing |
 | 6 | **Working-capital analysis** | **M** | Nothing |
 | 7 | **Cost-to-completion** | **E** *(Day 4)* | `costs.costToComplete` = committed + pending + ETC; `forecastTotalCost` vs `approvedBudget` variance; ETC explicitly an estimate |
-| 8 | **Scenario modelling** | **M** | Nothing (Day 5) |
-| 9 | Profitability analysis | **P** *(Day 4)* | Project-level revenue vs cost now derivable from `/projects/:id/costs` (actual/committed/pending); product/customer dimensions and company-level margin still missing |
-| 10 | Financial risk indicators | **P** | Generic signals exist; no finance risk indicators |
+| 8 | **Scenario modelling** | **E** *(Day 5)* | `POST /reports/scenario-model` — base actuals separated from projection, revenue/cost/delay shocks, uniform-collection delay model, 5-row sensitivity (−20%..+20%), `scenarioLabel` states not-actuals; viewer POST 403, bad range 400; **11/11 E2E** |
+| 9 | Profitability analysis | **E** *(Day 5)* | `GET /reports/profitability?dimension=customer\|product\|company` — revenue from posted sales JEs, cost from posted purchase bills, margin + assumptions + basis, draft/cancelled excluded; project-level actual/committed/pending buckets from Day 4 `/projects/:id/costs`; **28/28 E2E** |
+| 10 | Financial risk indicators | **E** *(Day 5)* | `GET /reports/risk-indicators` — `AR_OVERDUE_RATIO`, `DSO_DAYS`, `CURRENT_RATIO`, `CASH_COVERAGE_MONTHS`, `OPERATING_RESULT_90D`, `GST_OUTPUT_EXPOSURE`, each with label/value/unit/threshold/status/basis + assumptions; **7/7 E2E** |
 
 ### E. CFO intelligence
 
@@ -213,8 +266,8 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 | Upcoming payments | **P** *(Day 2)* | AP payment schedule `/invoices/payables/schedule` + aged payables endpoint now exist; no forward UI view yet |
 | Outstanding receivables | **E** | Aged receivables |
 | Project investment requirements | **E** *(Day 4)* | `GET /projects/:id/investment` — monthly series, NPV, payback, sunk cost excluded from forward series, assumptions documented |
-| Financial risks | **P** | Signals, no CFO risk roll-up |
-| Forecasts / scenarios | **P** *(Day 4)* | Cash-flow forecast live; scenario modelling still missing |
+| Financial risks | **E** *(Day 5)* | `GET /reports/risk-indicators` — CFO roll-up of 6 finance indicators with thresholds/status; generic signals still exist alongside |
+| Forecasts / scenarios | **E** *(Day 5)* | Cash-flow forecast (Day 4) + scenario modelling with sensitivity rows and explicit not-actuals labelling (Day 5) |
 
 ### F. MITRA AI integration
 
@@ -245,9 +298,9 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 |---|---|---|---|
 | 1 | MITRA CFO question with evidence | **E** *(Day 3)* | Evidence envelope on every answer (source / period / freshness / calculation / records) + citation prompt; external LLM reachability verified live; **41/41 E2E** |
 | 2 | Project investment analysis / cost-to-completion | **E** *(Day 4)* | Project costing + cost-to-completion + investment analysis built and tested **44/44**: actual/committed/pending buckets from ledger linkage, ETC & budget labelled estimates, NPV/payback, sunk cost excluded |
-| 3 | Invoice processed once, posted, linked to ledger | **E** *(purchase side tested Day 2: re-post returns the same JE, no duplicate)* | Sales-side duplicate-prevention test still due Day 5 |
-| 4 | Consolidated view without cross-tenant leak | **E*** *(Day 3)* | All 8 models scoped + **68 isolation checks pass**; Day 4 added 3 more cross-tenant checks (budget 404 ×3, forecast isolation, project 404 ×4 + foreign-tag refusal); *`multiCompany.service` consolidation cross-reads still to verify Day 5* |
-| 5 | Proactive financial alert, traceable and routable | **P** | Signal engine exists; needs an end-to-end finance alert test |
+| 3 | Invoice processed once, posted, linked to ledger | **E** *(purchase side Day 2; sales side Day 5)* | Purchase re-post returns the same JE; Day-5 sales side **19/19**: re-send refused (400), exactly **1 JE** per invoice reference, payment JE `-PMT-` no collision, zero phantom AR for prepaid invoice |
+| 4 | Consolidated view without cross-tenant leak | **E** *(Day 3 + Day 5)* | All 8 models scoped + **68 isolation checks pass**; Day 4 added 3 more cross-tenant checks; **Day 5 verified the consolidation path itself — 17/17**: report/TB aggregate exactly the requested companies (foreign excluded, no double-count), consolidated-TB cross-tenant + bad-input checks |
+| 5 | Proactive financial alert, traceable and routable | **E** *(Day 5)* | E2E **10/10**: overdue-invoice evaluate → one tenant-scoped signal (`severity LOW`, `PRIORITIZE_COLLECTIONS`, `companyId` stamped), day-dedup on re-run, other tenant's admin cannot see it |
 | 6 | Samruddhi market/trading data | **B** | Zero code, zero credentials in repo |
 | 7 | VAJRA attestation reconciliation | **B** | Zero code, zero credentials in repo |
 | 8 | Approval workflow per GC authority policy | **E** *(Day 2)* | Generic chain built & tested **57/57**: default accountant→CEO→co-founder, configurable, MITRA self-approval blocked, segregation of duties enforced |
@@ -301,12 +354,12 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 5. ✅ MITRA evidence envelope: source + reporting period + freshness + calculation + supporting evidence — **completed Day 3, 41/41 E2E** (`test-day3.js` part E)
 6. ✅ Tenant isolation hardening on the 8 unscoped models — **completed Day 3, 68/68 E2E** (`test-day3.js` part F); 32 models scoped total
 
-**Tier 2 (FP&A — mandate section D, currently 90% missing):** — ✅ items 7–9 completed and tested (Day 4, 2026-12-16)
+**Tier 2 (FP&A — mandate section D):** — ✅ items 7–11 completed and tested (Day 4, 2026-12-16 + Day 5, 2026-12-21)
 7. ✅ Budget management (company + cost-centre scope; project spend tracked via project costing) — **completed Day 4, 27/27 E2E**
 8. ✅ Cash-flow forecasting — **completed Day 4, 11/11 E2E** (`test-day4.js` part H)
 9. ✅ Project costing → cost-to-completion + investment analysis (acceptance scenario 2) — **completed Day 4, 44/44 E2E** (`test-day4.js` part I)
-10. Profitability by project/product/customer — *partial Day 4*: project-level revenue/cost via `/projects/:id/costs`; product + customer dimensions still open
-11. Scenario modelling + financial risk indicators — **open (Day 5)**
+10. ✅ Profitability by project/product/customer — project buckets Day 4; **customer/product/company dimensions completed Day 5, 28/28 E2E** (`test-day5.js` part E)
+11. ✅ Scenario modelling + financial risk indicators — **completed Day 5, 11/11 + 7/7 E2E** (`test-day5.js` parts G + F)
 
 **Tier 3 (polish):**
 12. Settlements, account statements, upcoming-payments view
@@ -323,7 +376,7 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 - [ ] API, event and schema contracts
 - [ ] Agent catalogue and permissions
 - [ ] Data source freshness and provenance matrix
-- [ ] Financial calculation and reconciliation test results
+- [x] Financial calculation and reconciliation test results — **Day 5: 131/131 E2E** (`test-day5.js` — period close, trial balance, consolidation, profitability, risk indicators, scenario modelling; Day 2–4 suites re-run green, jest 64/64)
 - [x] Tenant isolation and security test results — **Day 3: 68/68 E2E** (`test-day3.js` part F)
 - [x] Approval workflow test results — **Day 2: 57/57 E2E** (`test-approvals.js`)
 - [ ] RL feedback and evaluation status

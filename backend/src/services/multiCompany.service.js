@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js';
+import mongoose from 'mongoose';
 import Company from '../models/Company.js';
 import ChartOfAccounts from '../models/ChartOfAccounts.js';
 import AccountBalance from '../models/AccountBalance.js';
@@ -106,12 +107,14 @@ class MultiCompanyService {
     if (!parentCompany) throw new Error('Parent company not found');
 
     const subsidiaries = await Company.find({
-      parentCompany: parentCompanyId,
+      parentCompany: parentCompany._id,
       isSubsidiary: true,
       status: 'active',
     });
 
-    const companyIds = [parentCompanyId, ...subsidiaries.map(s => s._id)];
+    // ObjectIds so the $match below compares like with like (a string id
+    // never matches an ObjectId field in MongoDB).
+    const companyIds = [parentCompany._id, ...subsidiaries.map(s => s._id)];
 
     const consolidated = {
       companies: [],
@@ -122,11 +125,29 @@ class MultiCompanyService {
         income: new Decimal(0),
         expenses: new Decimal(0),
       },
+      // AccountBalance rows are current snapshots; the requested dateRange is
+      // echoed for the caller but historical restatement is not supported.
+      basis: 'AccountBalance snapshot (current balances) — dateRange echoed, not restated',
+      dateRange: dateRange || null,
+    };
+
+    // ChartOfAccounts.type -> response totals key.
+    const TOTAL_KEY = {
+      Asset: 'assets',
+      Liability: 'liabilities',
+      Equity: 'equity',
+      Income: 'income',
+      Expense: 'expenses',
     };
 
     for (const companyId of companyIds) {
       const company = await Company.findById(companyId);
+      // Cross-tenant isolation: with allowCrossCompany() active the scope
+      // plugin is disabled, so the workspace filter must be explicit here —
+      // otherwise every company's loop would aggregate EVERY tenant's
+      // balances (cross-read) and add them N times (double-count).
       const balances = await AccountBalance.aggregate([
+        { $match: { companyId } },
         { $lookup: { from: 'chartofaccounts', localField: 'account', foreignField: '_id', as: 'accountDetails' } },
         { $unwind: '$accountDetails' },
         { $match: { 'accountDetails.isActive': true } },
@@ -144,7 +165,8 @@ class MultiCompanyService {
 
       for (const b of balances) {
         companyData.balances[b._id] = b.total;
-        consolidated.totals[b._id] = consolidated.totals[b._id].plus(new Decimal(b.total));
+        const key = TOTAL_KEY[b._id] || b._id;
+        consolidated.totals[key] = (consolidated.totals[key] || new Decimal(0)).plus(new Decimal(b.total));
       }
 
       consolidated.companies.push(companyData);
@@ -181,24 +203,47 @@ class MultiCompanyService {
 
   // Get consolidated trial balance across companies
   async getConsolidatedTrialBalance(companyIds, asOfDate) {
-    const allAccounts = [];
-
-    for (const companyId of companyIds) {
-      const company = await Company.findById(companyId);
-      const balances = await AccountBalance.aggregate([
-        { $lookup: { from: 'chartofaccounts', localField: 'account', foreignField: '_id', as: 'accountDetails' } },
-        { $unwind: '$accountDetails' },
-        { $match: { 'accountDetails.isActive': true } },
-        { $project: {
-          code: '$accountDetails.code',
-          name: '$accountDetails.name',
-          type: '$accountDetails.type',
-          balance: 1,
-          company: company.name,
-        }},
-      ]);
-      allAccounts.push(...balances);
+    if (!Array.isArray(companyIds) || companyIds.length === 0) {
+      throw new Error('companyIds must be a non-empty array');
     }
+
+    // Resolve to ObjectIds; an unparseable id is a caller error, not a
+    // silently-dropped tenant (dropping would silently change the
+    // consolidation scope).
+    const ids = companyIds.map((id) => {
+      try {
+        return new mongoose.Types.ObjectId(String(id));
+      } catch {
+        throw new Error(`Invalid company id: ${id}`);
+      }
+    });
+
+    // Validate every requested company exists before aggregating.
+    for (const id of ids) {
+      const company = await Company.findById(id);
+      if (!company) throw new Error(`Company not found: ${id}`);
+    }
+
+    // Cross-tenant isolation (see generateConsolidatedReport): the scope
+    // plugin is disabled under allowCrossCompany(), so restrict explicitly
+    // to the companies the caller asked to consolidate — never global.
+    // One pass over the selected set: per-company loops over the same $in
+    // filter would multiply every balance by the number of companies.
+    const allAccounts = await AccountBalance.aggregate([
+      { $match: { companyId: { $in: ids } } },
+      { $lookup: { from: 'chartofaccounts', localField: 'account', foreignField: '_id', as: 'accountDetails' } },
+      { $unwind: '$accountDetails' },
+      { $match: { 'accountDetails.isActive': true } },
+      { $lookup: { from: 'companies', localField: 'companyId', foreignField: '_id', as: 'companyDetails' } },
+      { $unwind: { preserveNullAndEmptyArrays: true, path: '$companyDetails' } },
+      { $project: {
+        code: '$accountDetails.code',
+        name: '$accountDetails.name',
+        type: '$accountDetails.type',
+        balance: 1,
+        company: '$companyDetails.name',
+      }},
+    ]);
 
     // Aggregate by account code
     const aggregated = {};
@@ -234,6 +279,11 @@ class MultiCompanyService {
       totalDebits: totalDebits.toString(),
       totalCredits: totalCredits.toString(),
       isBalanced: totalDebits.equals(totalCredits),
+      // AccountBalance rows are current snapshots; asOfDate is echoed for
+      // the caller but historical restatement is not supported.
+      basis: 'AccountBalance snapshot (current balances) — asOfDate echoed, not restated',
+      asOfDate: asOfDate || null,
+      companiesConsolidated: ids.map(String),
     };
   }
 }

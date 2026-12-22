@@ -2,6 +2,7 @@ import financialReportsService from '../services/financialReports.service.js';
 import statutoryReportsService from '../services/statutoryReports.service.js';
 import purchaseInvoiceService from '../services/purchaseInvoice.service.js';
 import forecastService from '../services/forecast.service.js';
+import fpAnalyticsService from '../services/fpAnalytics.service.js';
 import logger from '../config/logger.js';
 import { randomUUID } from 'crypto';
 import auditService from '../services/audit.service.js';
@@ -607,5 +608,112 @@ export const exportTrialBalancePDF = async (req, res) => {
   } catch (error) {
     logger.error('Export trial balance error:', error);
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Profitability by customer or product (Tier 2 item 10)
+// @route   GET /api/v1/reports/profitability
+// @access  Private
+export const getProfitability = async (req, res) => {
+  try {
+    const { dimension, startDate, endDate } = req.query;
+    if (!startDate || !endDate) {
+      return res.status(400).json({ success: false, message: 'Start date and end date are required' });
+    }
+
+    const report = await fpAnalyticsService.getProfitability({ dimension, startDate, endDate });
+    const traceId = randomUUID();
+
+    await auditService.recordEvent({
+      eventType: 'REPORT_GENERATED',
+      entityType: 'Report',
+      entityId: randomUUID(),
+      traceId,
+      userId: req.user?._id,
+      details: {
+        reportType: `Profitability (${report.dimension})`,
+        startDate,
+        endDate,
+        rows: report.totals.rows,
+        revenue: report.totals.revenue,
+      },
+    });
+    await evidenceAutomationService.captureAPIResponse({
+      operation: 'getProfitability',
+      entityType: 'Report',
+      entityId: randomUUID(),
+      request: { dimension, startDate, endDate },
+      response: { success: true, totals: report.totals },
+      traceId,
+    });
+
+    res.json({ success: true, data: report });
+  } catch (error) {
+    logger.error('Get profitability error:', error);
+    res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Financial risk indicators (Tier 2 item 11)
+// @route   GET /api/v1/reports/risk-indicators
+// @access  Private
+export const getRiskIndicators = async (req, res) => {
+  try {
+    const { asOfDate } = req.query;
+    const report = await fpAnalyticsService.getRiskIndicators({ asOfDate });
+    const traceId = randomUUID();
+
+    await auditService.recordEvent({
+      eventType: 'REPORT_GENERATED',
+      entityType: 'Report',
+      entityId: randomUUID(),
+      traceId,
+      userId: req.user?._id,
+      details: {
+        reportType: 'Risk Indicators',
+        asOfDate: report.asOfDate,
+        alerts: report.indicators.filter((i) => i.status === 'ALERT').map((i) => i.code),
+      },
+    });
+
+    res.json({ success: true, data: report });
+  } catch (error) {
+    logger.error('Get risk indicators error:', error);
+    res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Scenario model — what-if projection on actuals (Tier 2 item 11)
+// @route   POST /api/v1/reports/scenario-model
+// @access  Private
+export const postScenarioModel = async (req, res) => {
+  try {
+    const { startDate, endDate, revenuePct, costPct, delayDays } = req.body || {};
+    if (!startDate || !endDate) {
+      return res.status(400).json({ success: false, message: 'Start date and end date are required' });
+    }
+
+    const report = await fpAnalyticsService.runScenario({ startDate, endDate, revenuePct, costPct, delayDays });
+    const traceId = randomUUID();
+
+    await auditService.recordEvent({
+      eventType: 'REPORT_GENERATED',
+      entityType: 'Report',
+      entityId: randomUUID(),
+      traceId,
+      userId: req.user?._id,
+      details: {
+        reportType: 'Scenario Model (projection)',
+        startDate,
+        endDate,
+        shocks: report.shocks,
+        projectedProfit: report.projection.projectedProfit,
+      },
+    });
+
+    res.json({ success: true, data: report });
+  } catch (error) {
+    logger.error('Run scenario model error:', error);
+    res.status(error.status || 500).json({ success: false, message: error.message });
   }
 };
