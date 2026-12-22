@@ -127,6 +127,8 @@ backups/
 # Test files
 test-*.js
 *test*.js
+# …but keep the jest suites (repo test evidence; only ad-hoc harnesses are ignored)
+!backend/tests/*.test.js
 
 # Docker
 .dockerignore

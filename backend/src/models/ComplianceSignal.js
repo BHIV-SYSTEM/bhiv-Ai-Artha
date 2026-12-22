@@ -54,7 +54,11 @@ const complianceSignalSchema = new mongoose.Schema({
   // SETU dispatch tracking
   dispatch_status: {
     type: String,
-    enum: ['PENDING', 'DISPATCHED', 'ACKNOWLEDGED', 'REJECTED', 'FAILED', 'DEAD_LETTER'],
+    // 'retry_scheduled' / 'retry_exhausted' are written by
+    // signalEngine.dispatchToSetu (updateOne skips validation, so the values
+    // are already in stored documents — the enum must admit them or any later
+    // .save() on such a signal fails validation).
+    enum: ['PENDING', 'DISPATCHED', 'ACKNOWLEDGED', 'REJECTED', 'FAILED', 'DEAD_LETTER', 'retry_scheduled', 'retry_exhausted'],
     default: 'PENDING',
     index: true,
   },

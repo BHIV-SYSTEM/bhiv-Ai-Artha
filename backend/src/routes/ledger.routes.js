@@ -12,6 +12,7 @@ import {
   voidEntry,
   getBalances,
   getSummary,
+  getAccountStatement,
   verifyChain,
   verifyChainFromEntry,
   getChainStats,
@@ -139,6 +140,12 @@ router
 router.route('/balances').get(getBalances);
 
 router.route('/summary').get(cacheMiddleware(300), getSummary);
+
+// Account statement — literal '/accounts/:account/statement' so it can never
+// collide with the /entries/:id/* family.
+router
+  .route('/accounts/:account/statement')
+  .get(authorize('admin', 'accountant', 'viewer'), getAccountStatement);
 
 router.route('/verify').get(authorize('admin', 'accountant', 'viewer'), verifyChain);
 

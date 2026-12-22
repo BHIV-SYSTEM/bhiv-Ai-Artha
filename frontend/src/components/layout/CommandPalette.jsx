@@ -27,6 +27,7 @@ import {
   UserCog,
   ArrowRight,
   Command,
+  CalendarClock,
   CornerDownLeft,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -53,6 +54,7 @@ const ROUTES = [
   { title: 'Trial Balance', hint: 'Debits vs credits', path: '/reports/trial-balance', icon: BookOpen, group: 'Reports' },
   { title: 'Aged Receivables', hint: 'Outstanding by age', path: '/reports/aged-receivables', icon: Users, group: 'Reports' },
   { title: 'Aged Payables', hint: 'Vendor bills by age', path: '/reports/aged-payables', icon: Truck, group: 'Reports' },
+  { title: 'Upcoming Payments', hint: 'Bills due soon', path: '/reports/upcoming-payments', icon: CalendarClock, group: 'Reports' },
 
   { title: 'GST', hint: 'GSTR packets', path: '/gst', icon: FileSpreadsheet, group: 'Compliance' },
   { title: 'TDS', hint: 'Deduct, deposit, file', path: '/tds', icon: Calculator, group: 'Compliance' },

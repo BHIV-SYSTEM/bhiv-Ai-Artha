@@ -45,6 +45,12 @@ export const VALID_SIGNAL_TYPES = [
   'SIG_FILING_GENERATED',
   'SIG_TALLY_DEALER_SYNCED',
   'SIG_TALLY_DEALER_OUTSTANDING',
+  // Finance-specific exception rules (Day 6)
+  'SIG_FIN_UNBALANCED_JE',
+  'SIG_FIN_DUPLICATE_REFERENCE',
+  'SIG_FIN_STALE_DRAFT_JE',
+  'SIG_FIN_OVERDUE_PAYABLE',
+  'SIG_FIN_NEGATIVE_CASH',
 ];
 
 export const VALID_MODULES = [
@@ -55,6 +61,7 @@ export const VALID_MODULES = [
   'EXPENSE',
   'COMPLIANCE_FILING',
   'TALLY_CONNECT',
+  'FINANCE_EXCEPTION',
 ];
 
 export const VALID_ENTITY_TYPES = [
@@ -64,6 +71,7 @@ export const VALID_ENTITY_TYPES = [
   'JOURNAL_ENTRY',
   'COMPLIANCE_FILING',
   'DEALER_SUMMARY',
+  'FINANCE_RULE',
 ];
 
 // Fallback: infer module + entity_type from signal type when source fields are missing
@@ -96,6 +104,11 @@ const SIGNAL_TYPE_SOURCE_MAP = {
   SIG_FILING_GENERATED:          { module: 'COMPLIANCE_FILING', entity_type: 'COMPLIANCE_FILING' },
   SIG_TALLY_DEALER_SYNCED:       { module: 'TALLY_CONNECT',     entity_type: 'DEALER_SUMMARY' },
   SIG_TALLY_DEALER_OUTSTANDING:  { module: 'TALLY_CONNECT',     entity_type: 'DEALER_SUMMARY' },
+  SIG_FIN_UNBALANCED_JE:         { module: 'FINANCE_EXCEPTION', entity_type: 'FINANCE_RULE' },
+  SIG_FIN_DUPLICATE_REFERENCE:   { module: 'FINANCE_EXCEPTION', entity_type: 'FINANCE_RULE' },
+  SIG_FIN_STALE_DRAFT_JE:        { module: 'FINANCE_EXCEPTION', entity_type: 'FINANCE_RULE' },
+  SIG_FIN_OVERDUE_PAYABLE:       { module: 'FINANCE_EXCEPTION', entity_type: 'FINANCE_RULE' },
+  SIG_FIN_NEGATIVE_CASH:         { module: 'FINANCE_EXCEPTION', entity_type: 'FINANCE_RULE' },
 };
 
 // Trace ID format: TRC-YYYYMMDD-{8 hex chars}

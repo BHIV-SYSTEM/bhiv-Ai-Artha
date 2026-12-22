@@ -4,14 +4,62 @@
 **Day 2 build (Tier 1):** 2026-12-15 — Slices A–D — committed `0f27b08`.
 **Day 3 build:** 2026-12-15 — Slices E–F (MITRA evidence envelope + tenant isolation) — committed `0f27b08`.
 **Day 4 build (Tier 2 FP&A):** 2026-12-16 — Slices G–I (budgets, cash-flow forecast, project costing) — committed `0f27b08`.
-**Day 5 build (Tier 2 completion + hardening):** 2026-12-21 — period-close / consolidation correctness, duplicate-posting guards, tenant-scoped signals, profitability / risk indicators / scenario modelling — **uncommitted** for review.
+**Day 5 build (Tier 2 completion + hardening):** 2026-12-21 — period-close / consolidation correctness, duplicate-posting guards, tenant-scoped signals, profitability / risk indicators / scenario modelling — committed `62be0da`.
+**Day 6 build (Tier 3):** 2026-12-22 — settlement batches, account statements, upcoming-payments view, finance-specific exception rules, test coverage (+54 tests) — **uncommitted** for review.
 **Method:** verified against running code and a live database, not against documentation.
+
+---
+
+## Day 6 build report — settlements, account statements, finance exceptions (2026-12-22)
+
+All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 6 evidence). Everything left **uncommitted** for review.
+
+Scope: mandate §6 Tier 3 items 12–14. All endpoints live under existing route-map prefixes (`/api/v1/banking`, `/api/v1/signals`, `/api/v1/ledger`, `/api/v1/invoices`) → **zero `capability_route_map` changes** (contract stays v1.3.0).
+
+### Built (4 work items)
+
+| # | What | Key files |
+|---|---|---|
+| 1 | **Settlement batches** (item 12) — apply one payment across several invoices: `Settlement` model = batch header + legs, `SETL-YYYYMMDD-NNNN` pre-minted (`mintSettlementId`) so each leg payment carries `[SETL-…]` in its notes, compound unique `{companyId, settlementId}` (per-workspace, mirrors Invoice), `companyScope`; `POST/GET /api/v1/banking/settlements` (create admin/accountant, reads incl. viewer; filters on settlementType/status, pagination, get by SETL id or `_id`, 404 unknown). **Every leg delegates to `invoiceService.recordPayment`** → posts its own `-PMT-` JE through the standard path → **no second ledger**; legs are deliberately *not* one transaction, so a mid-batch failure yields an honest `partial` status; rejected batches (type/direction/overpay/unknown/duplicate invoice/bad method/empty) → 400 and post nothing; `SETTLEMENT_RECORDED` audit event with explicit `category: 'financial'` | `models/Settlement.js`, `services/settlement.service.js` (pure `planSettlement`), `controllers/settlement.controller.js`, `routes/banking.routes.js`, `models/AuditEvent.js` |
+| 2 | **Account statement** (item 12) — `GET /api/v1/ledger/accounts/:account/statement?from&to&limit&page`: dated movements + running balance per CoA account from **POSTED `JournalEntry.lines`** only (drafts excluded); balance signed by `normalBalance` (Dr-nature ΣDr−ΣCr, Cr-nature ΣCr−ΣDr); `openingBalance` = everything strictly before `from`, `closingBalance` = opening + in-range movements, `totals`, pagination, `basis` echoed; tenant-scoped CoA resolution (foreign → 404, unknown → 404), `400` on `from > to` / invalid dates; viewer GET allowed | `services/accountStatement.service.js` (pure `buildStatementRows`), `controllers/ledger.controller.js`, `routes/ledger.routes.js` |
+| 3 | **Finance-specific exception rules** (item 13) — `financeException.service` with 5 pure rules: `UNBALANCED_POSTED_JE`, `DUPLICATE_JE_REFERENCE`, `STALE_DRAFT_JE`, `OVERDUE_PAYABLE`, `NEGATIVE_CASH`. `POST /api/v1/signals/exceptions/evaluate` (admin/accountant) runs all rules, persists `SIG_FIN_*` signals (severity + `[CODE]` recommendation + `rule_code`, `FINANCE_EXCEPTION`/`FINANCE_RULE` source), **dedup = one signal per rule per day** (re-evaluate does not double-store), and **auto-resolves** signals whose condition cleared; `GET /api/v1/signals/exceptions` scoped list (viewer OK); `POST /exceptions/:id/resolve` manual (already resolved → 400, unknown → 404). Registered in signalEngine `RECOMMENDATIONS` + SETU `VALID_SIGNAL_TYPES`/`VALID_MODULES`/`VALID_ENTITY_TYPES` + inference map (jest-pinned) | `services/financeException.service.js`, `controllers/signal.controller.js`, `routes/signal.routes.js`, `services/signalEngine.service.js`, `services/setu.pipeline.js` |
+| 4 | **Upcoming-payments view** (item 12) — `frontend/src/pages/reports/UpcomingPayments.jsx`: reads the existing `GET /invoices/payables/schedule`, weekly bar chart, urgency badges, CSV export; route `/reports/upcoming-payments` + Sidebar / Navbar / CommandPalette / PageHeader entries | `frontend/src/pages/reports/UpcomingPayments.jsx`, `frontend/src/App.jsx`, `Sidebar.jsx`, `Navbar.jsx`, `CommandPalette.jsx`, `PageHeader.jsx` |
+
+**Design invariants held:** no second ledger (settlement legs = `recordPayment`, each posting its own JE); estimates ≠ actuals (statement reports posted actuals only); RBAC unchanged (viewer read-only, evaluate/resolve admin+accountant); no invented APIs — SETU dispatch failures stay logged-and-caught exactly as before.
+
+### Bugs found by Day-6 testing (fixed)
+
+1. **`openingBalance` cosmetic bug** — returned `'0'` instead of `'0.00'` when no `from` parameter (statement asserts two decimals everywhere).
+2. **`ComplianceSignal.dispatch_status` enum rejected its own writers' values** — `signalEngine.dispatchToSetu` writes `retry_scheduled` / `retry_exhausted` through validator-free `updateOne`, so those values are already in stored documents; the first later `.save()` (manual exception resolve) threw `ValidationError` → **500 on resolve**. Enum extended with both values (additive — the data already contained them).
+3. **SETU VALIDATE rejected the new signals** — `SIG_FIN_*`, `FINANCE_EXCEPTION`, `FINANCE_RULE` were missing from `VALID_SIGNAL_TYPES` / `VALID_MODULES` / `VALID_ENTITY_TYPES` (every phase registers its types there); registered + `SIGNAL_TYPE_SOURCE_MAP` entries, with a jest assertion pinning every rule type to the registry so it cannot silently drift again.
+
+### Test evidence (all green, run 2026-12-22)
+
+| Harness / suite | Result |
+|---|---|
+| Day 6 E2E (`test-day6.js`) | **134/134** — A settlements **52** (batch receipt full+partial, `SETL-` mint, per-leg `-PMT-` JEs balanced via lines, invoice `paid`/`partial` status, list/get/filters/404, 7 validation 400s that post nothing, viewer 403/200, payment-direction bill settlement, `SETTLEMENT_RECORDED` audit carrying the settlement id, cross-tenant isolation); B statement **23** (running balance 1000→700→1200→1000, opening/closing/totals, draft excluded, range openings, credit-nature AP, pagination, 400/404s, cross-tenant 404); C finance exceptions **35** (all 5 rules fire on fixtures — delta 50.00 / dup count 2 / overdue 650 / −500 cash — dedup on re-evaluate, scoped list + recommendation/severity/source, RBAC, auto-resolve 3 on clear while baseline stale draft stays active, manual resolve + guards, final statuses); D payables schedule **16** (7/30/60-day windows, paid/past-due excluded, viewer); END restore **8** (CoA, balances incl. account 5000, invoices, JEs, settlements, signals, no D6 leftovers) |
+| Day-5 re-run | **131/131** — no regressions |
+| Day-4 re-run | **86/86** — no regressions |
+| Day-3 re-run | **109/109** — no regressions |
+| Day-2 re-runs | **39/39** parties · **53/53** purchases · **57/57** approvals — no regressions |
+| Jest (`npx jest`) | ✅ **11 suites / 118 tests** (baseline 7/64 → **+4 suites, +54 tests**, all DB-free) |
+| Coverage (`jest --coverage`) | services **5.16%** (was 4.48%), overall **6.28%** (1157/18402); `routes` still **0%** — item 14 not finished |
+| Frontend build | ✅ 2819 modules, no errors |
+| Live `artha` before **and** after | ✅ **Unchanged** — ledger 30, journal 11, invoices 4, expenses 3, users 18, CoA 40, provenanceblocks 17, audit 73, customers 0, vendors 0, approvalrequests 0 |
+
+Test-DB baseline note: `artha_test` already carried **2 stale draft JEs** and **Bank Account 1010 at −129,800** from earlier runs — `STALE_DRAFT_JE` / `NEGATIVE_CASH` legitimately fire on them, so the C-section assertions are baseline-proof (fixture-scoped, not absolute-zero).
+
+### Defects / debt found during Day 6 (left as-is)
+
+1. **`ledgerService` computes `totalDebit`/`totalCredit` but the `JournalEntry` schema has no such fields** — mongoose strict mode silently drops them, so stored JEs never carry totals; every reader sums `lines` (the real source of truth). Harmless today, misleading for anyone reading the service. *Fix candidate: add the fields to the schema or stop computing them.*
+2. **`signalEngine` writes `SetuDispatch.status = 'dead_letter'`** but the schema has no top-level `status` field (only `ack.status` + `deliveryStatus`) — the write is stripped silently. *Fix candidate: `deliveryStatus: 'DEAD_LETTER'`.*
+3. **Item 14 unfinished** — `routes` coverage still 0%; services coverage improved (4.48% → 5.16%) but far from complete.
 
 ---
 
 ## Day 5 build report — period close, consolidation correctness, FP&A analytics (2026-12-21)
 
-All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 5 evidence). Everything left **uncommitted** for review.
+All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 5 evidence). Committed `62be0da`.
 
 ### Built / fixed (7 work items)
 
@@ -225,9 +273,9 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 | 2 | Vendor accounts | **E** *(Day 2)* | `Vendor` master + CRUD, same controls as customers; feeds purchase-bill GST (state → IGST); **39/39 E2E** |
 | 3 | Dealer accounts | **E** | `Dealer` model + full CRUD + Tally/SETU sync (0 documents in DB — unused) |
 | 4 | Payments and collections | **P** | `Payment` model + `/api/v1/banking/payments` exist; **0 documents**, no collections page |
-| 5 | **Settlements** | **M** | Only `ReconcileRecord` — no settlement entity or workflow |
+| 5 | **Settlements** | **E** *(Day 6)* | `Settlement` batch + legs under `/api/v1/banking/settlements` — legs post through `recordPayment` (no second ledger), `SETL-` ids, `SETTLEMENT_RECORDED` audit, cross-tenant scoped; **52/52 E2E** |
 | 6 | Outstanding balances | **P** | `AccountBalance`, `TallyOutstanding`, aged reports — no single AP+AR position view |
-| 7 | Account histories | **P** | Audit trail per entity; no unified account statement view |
+| 7 | Account histories | **E** *(Day 6)* | `GET /ledger/accounts/:account/statement` — POSTED-line movements + running balance, opening/closing/totals, date range + pagination, credit/debit-nature signed, tenant-scoped; **23/23 E2E** |
 
 ### C. Financial control and compliance
 
@@ -235,7 +283,7 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 |---|---|---|---|
 | 1 | Financial controls | **E** | Ledger/period locks, authority boundary, policy engine, rate limits |
 | 2 | Audit records | **E** | `AuditEvent` append-only SHA-256 chain, before/after state; hash-verify defect fixed Day 3 (pre-fix history re-hash blocked on owner) |
-| 3 | Exception detection | **P** | Signal engine + monitoring alerts; no finance-specific exception rules engine |
+| 3 | Exception detection | **E** *(Day 6)* | Signal engine + monitoring alerts **+ 5 finance-specific rules** (`UNBALANCED_POSTED_JE`, `DUPLICATE_JE_REFERENCE`, `STALE_DRAFT_JE`, `OVERDUE_PAYABLE`, `NEGATIVE_CASH`) under `/api/v1/signals/exceptions` — evaluate / day-dedup / auto-resolve on clear / manual resolve, `SIG_FIN_*` registered in SETU; **35/35 E2E** |
 | 4 | GST and TDS | **E** | CGST/SGST/IGST engine, GSTR-1/3B packets, section-wise TDS, Form 26Q/24Q |
 | 5 | Statutory reporting | **E** | Filing packets, CSV export, challan recording |
 | 6 | Approval workflows | **E** *(Day 2)* | Generic `ApprovalRequest` chain — default `accountant(CA) → ceo → co_founder`, configurable per request; self-approval + MITRA self-approval guards, rejection terminates, admin override flagged, audit trail; **57/57 E2E**. *Expense approve/reject still a separate path; `JournalEntry.approvals[]` deliberately not written (approvals never mutate the subject); no UI yet* |
@@ -362,9 +410,9 @@ Legend: **E** = Existing & working · **P** = Partial · **M** = Missing (must b
 11. ✅ Scenario modelling + financial risk indicators — **completed Day 5, 11/11 + 7/7 E2E** (`test-day5.js` parts G + F)
 
 **Tier 3 (polish):**
-12. Settlements, account statements, upcoming-payments view
-13. Finance-specific exception rules
-14. Test coverage for `routes` (0%) and `services` (4.48%)
+12. ✅ Settlements, account statements, upcoming-payments view — **completed Day 6, 52 + 23 + 16 E2E** (`test-day6.js` parts A, B, D)
+13. ✅ Finance-specific exception rules — **completed Day 6, 35/35 E2E** (`test-day6.js` part C)
+14. ⏳ Test coverage for `routes` (0%) and `services` (4.48%) — **partial Day 6**: +4 jest suites / +54 tests (118 total, all DB-free); services **5.16%**, `routes` still **0%**
 
 ---
 

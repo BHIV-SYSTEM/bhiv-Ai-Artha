@@ -25,6 +25,7 @@ import {
   Radio,
   ScanText,
   Wallet,
+  CalendarClock,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -48,6 +49,7 @@ const ROUTE_ICONS = [
   { test: '/reports/trial-balance', Icon: BookOpen },
   { test: '/reports/aged-receivables', Icon: Users },
   { test: '/reports/aged-payables', Icon: Truck },
+  { test: '/reports/upcoming-payments', Icon: CalendarClock },
   { test: '/gst', Icon: FileSpreadsheet },
   { test: '/tds', Icon: Calculator },
   { test: '/signals', Icon: Radio },

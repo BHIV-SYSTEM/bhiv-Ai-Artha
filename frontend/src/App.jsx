@@ -34,6 +34,7 @@ import CashFlow from './pages/reports/CashFlow';
 import TrialBalance from './pages/reports/TrialBalance';
 import AgedReceivables from './pages/reports/AgedReceivables';
 import AgedPayables from './pages/reports/AgedPayables';
+import UpcomingPayments from './pages/reports/UpcomingPayments';
 
 import GSTDashboard from './pages/compliance/GSTDashboard';
 import TDSManagement from './pages/compliance/TDSManagement';
@@ -206,6 +207,7 @@ function App() {
           <Route path="/reports/trial-balance" element={<TrialBalance />} />
           <Route path="/reports/aged-receivables" element={<AgedReceivables />} />
           <Route path="/reports/aged-payables" element={<AgedPayables />} />
+          <Route path="/reports/upcoming-payments" element={<UpcomingPayments />} />
 
           <Route path="/gst" element={<GSTDashboard />} />
           <Route path="/tds" element={<TDSManagement />} />

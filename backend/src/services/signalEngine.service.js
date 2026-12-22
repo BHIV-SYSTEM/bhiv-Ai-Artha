@@ -37,6 +37,12 @@ const RECOMMENDATIONS = {
   SIG_EXPENSE_RECORD_FAILED:     { code: 'RESOLVE_FILING_ERRORS',      message: 'Expense auto-record after approval failed. Manual recording required.' },
   SIG_FILING_NOT_READY:          { code: 'RESOLVE_FILING_ERRORS',      message: 'Compliance filing has validation errors and is not ready for submission.' },
   SIG_FILING_GENERATED:          { code: 'REVIEW_BEFORE_FILING',       message: 'Filing packet generated. Review before submission.' },
+  // Finance-specific exception rules (financeException.service)
+  SIG_FIN_UNBALANCED_JE:         { code: 'INVESTIGATE_LEDGER',         message: 'Posted journal entry debits do not equal credits. Investigate immediately.' },
+  SIG_FIN_DUPLICATE_REFERENCE:   { code: 'INVESTIGATE_LEDGER',         message: 'Multiple posted journal entries share one reference. Check for duplicate posting.' },
+  SIG_FIN_STALE_DRAFT_JE:        { code: 'REVIEW_BEFORE_CLOSE',        message: 'Draft journal entry older than 7 days. Post, void or explain it before period close.' },
+  SIG_FIN_OVERDUE_PAYABLE:       { code: 'PRIORITIZE_PAYABLES',        message: 'Vendor bill is past its due date with amount outstanding.' },
+  SIG_FIN_NEGATIVE_CASH:         { code: 'DEFER_DISCRETIONARY_SPEND',  message: 'Cash/bank account balance is negative. Prioritize collections and defer discretionary spend.' },
 };
 
 // ─── Core signal builder ──────────────────────────────────────────────────────

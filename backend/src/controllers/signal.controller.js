@@ -1,4 +1,5 @@
 import signalEngineService from '../services/signalEngine.service.js';
+import financeExceptionService from '../services/financeException.service.js';
 import ComplianceSignal from '../models/ComplianceSignal.js';
 import ComplianceFiling from '../models/ComplianceFiling.js';
 import ComplianceValidationLog from '../models/ComplianceValidationLog.js';
@@ -66,6 +67,58 @@ export const evaluateOverdueInvoices = async (req, res) => {
   } catch (error) {
     logger.error('Evaluate overdue invoices error:', error);
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Run finance-specific exception rules and persist findings as signals
+// @route   POST /api/v1/signals/exceptions/evaluate
+// @access  Private (admin, accountant)
+export const evaluateFinanceExceptions = async (req, res) => {
+  try {
+    const result = await financeExceptionService.evaluate();
+    res.json({
+      success: true,
+      data: {
+        evaluatedAt: result.evaluatedAt,
+        findings: result.findings,
+        findingCounts: Object.fromEntries(
+          Object.entries(result.findings).map(([k, v]) => [k, v.length])
+        ),
+        signalCount: result.signals.length,
+        resolvedCount: result.resolvedCount,
+      },
+    });
+  } catch (error) {
+    logger.error('Evaluate finance exceptions error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    List finance exception signals (tenant-scoped)
+// @route   GET /api/v1/signals/exceptions
+// @access  Private
+export const listFinanceExceptions = async (req, res) => {
+  try {
+    const { limit, page } = req.query;
+    const result = await financeExceptionService.listExceptions({ limit, page });
+    res.json({ success: true, data: result.signals, pagination: result.pagination });
+  } catch (error) {
+    logger.error('List finance exceptions error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Resolve a finance exception signal
+// @route   POST /api/v1/signals/exceptions/:id/resolve
+// @access  Private (admin, accountant)
+export const resolveFinanceException = async (req, res) => {
+  try {
+    const signal = await financeExceptionService.resolveException(req.params.id, req.user._id);
+    res.json({ success: true, data: signal });
+  } catch (error) {
+    const status = error.statusCode || 500;
+    if (status >= 500) logger.error('Resolve finance exception error:', error);
+    res.status(status).json({ success: false, message: error.message });
   }
 };
 

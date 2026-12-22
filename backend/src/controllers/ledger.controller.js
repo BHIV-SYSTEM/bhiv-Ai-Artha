@@ -1,4 +1,5 @@
 import ledgerService from '../services/ledger.service.js';
+import accountStatementService from '../services/accountStatement.service.js';
 import JournalEntry from '../models/JournalEntry.js';
 import logger from '../config/logger.js';
 import { randomUUID } from 'crypto';
@@ -407,6 +408,30 @@ export const getSummary = async (req, res) => {
   } catch (error) {
     logger.error('Get summary error:', error);
     res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @desc    Account statement — dated movements + running balance for one CoA account
+// @route   GET /api/v1/ledger/accounts/:account/statement
+// @access  Private (admin, accountant, viewer)
+export const getAccountStatement = async (req, res) => {
+  try {
+    const statement = await accountStatementService.getAccountStatement({
+      account: req.params.account,
+      from: req.query.from,
+      to: req.query.to,
+      page: req.query.page,
+      limit: req.query.limit,
+    });
+
+    res.json({ success: true, data: statement });
+  } catch (error) {
+    const status = error.statusCode || 500;
+    if (status >= 500) logger.error('Get account statement error:', error);
+    res.status(status).json({
       success: false,
       message: error.message,
     });

@@ -26,6 +26,7 @@ import {
   UserCog,
   Eye,
   Sparkles,
+  CalendarClock,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
@@ -98,6 +99,7 @@ const menuItems = [
       { title: 'Trial Balance', path: '/reports/trial-balance', icon: BookOpen },
       { title: 'Aged Receivables', path: '/reports/aged-receivables', icon: Users },
       { title: 'Aged Payables', path: '/reports/aged-payables', icon: Truck },
+      { title: 'Upcoming Payments', path: '/reports/upcoming-payments', icon: CalendarClock },
     ],
   },
   {

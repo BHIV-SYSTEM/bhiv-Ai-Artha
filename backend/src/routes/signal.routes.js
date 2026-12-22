@@ -4,6 +4,9 @@ import {
   getCashFlowSignal,
   getSignalSnapshot,
   evaluateOverdueInvoices,
+  evaluateFinanceExceptions,
+  listFinanceExceptions,
+  resolveFinanceException,
   listSignals,
   reconstructTrace,
   pipelineCheck,
@@ -21,6 +24,12 @@ router.get('/snapshot',  getSignalSnapshot);
 
 // Signal list
 router.get('/', listSignals);
+
+// Finance-specific exception rules (Day 6) — literal paths registered before
+// the /:signalId/* param routes below.
+router.post('/exceptions/evaluate', authorize('admin', 'accountant'), evaluateFinanceExceptions);
+router.get('/exceptions', listFinanceExceptions);
+router.post('/exceptions/:id/resolve', authorize('admin', 'accountant'), resolveFinanceException);
 
 // Trace reconstruction (Phase 2B)
 router.get('/trace/:traceId', reconstructTrace);

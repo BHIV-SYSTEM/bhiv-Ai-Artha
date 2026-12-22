@@ -20,6 +20,7 @@ import {
   Plus,
   Sparkles,
   CalendarDays,
+  CalendarClock,
   ShieldCheck,
   UserCog,
 } from 'lucide-react';
@@ -115,6 +116,7 @@ const ROUTE_META = [
   { match: '/reports/trial-balance', title: 'Trial Balance', eyebrow: 'Reports' },
   { match: '/reports/aged-receivables', title: 'Aged Receivables', eyebrow: 'Reports' },
   { match: '/reports/aged-payables', title: 'Aged Payables', eyebrow: 'Reports' },
+  { match: '/reports/upcoming-payments', title: 'Upcoming Payments', eyebrow: 'Reports' },
   { match: '/gst', title: 'GST', eyebrow: 'Compliance' },
   { match: '/tds', title: 'TDS', eyebrow: 'Compliance' },
   { match: '/signals', title: 'Signals', eyebrow: 'Compliance' },
