@@ -5,14 +5,14 @@
 **Day 3 build:** 2026-12-15 — Slices E–F (MITRA evidence envelope + tenant isolation) — committed `0f27b08`.
 **Day 4 build (Tier 2 FP&A):** 2026-12-16 — Slices G–I (budgets, cash-flow forecast, project costing) — committed `0f27b08`.
 **Day 5 build (Tier 2 completion + hardening):** 2026-12-21 — period-close / consolidation correctness, duplicate-posting guards, tenant-scoped signals, profitability / risk indicators / scenario modelling — committed `62be0da`.
-**Day 6 build (Tier 3):** 2026-12-22 — settlement batches, account statements, upcoming-payments view, finance-specific exception rules, test coverage (+54 tests) — **uncommitted** for review.
+**Day 6 build (Tier 3):** 2026-12-22 — settlement batches, account statements, upcoming-payments view, finance-specific exception rules, test coverage (+54 tests) — committed `61b1ce1`.
 **Method:** verified against running code and a live database, not against documentation.
 
 ---
 
 ## Day 6 build report — settlements, account statements, finance exceptions (2026-12-22)
 
-All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 6 evidence). Everything left **uncommitted** for review.
+All work below ran against `artha_test` on `localhost:5099`. **Nothing was written to the live `artha` database** — verified by before/after counts (§Day 6 evidence). Committed `61b1ce1`.
 
 Scope: mandate §6 Tier 3 items 12–14. All endpoints live under existing route-map prefixes (`/api/v1/banking`, `/api/v1/signals`, `/api/v1/ledger`, `/api/v1/invoices`) → **zero `capability_route_map` changes** (contract stays v1.3.0).
 
